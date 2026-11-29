@@ -25,13 +25,14 @@ type ActionsClock interface {
 }
 
 type Actions struct {
-	db               ActionsDb
-	clock            ActionsClock
-	passwordTokenTtl time.Duration
+	db                 ActionsDb
+	clock              ActionsClock
+	passwordTokenTtl   time.Duration
+	activationTokenTtl time.Duration
 }
 
-func NewActions(db ActionsDb, clock ActionsClock, passwordTokenTtl time.Duration) *Actions {
-	return &Actions{db: db, clock: clock, passwordTokenTtl: passwordTokenTtl}
+func NewActions(db ActionsDb, clock ActionsClock, passwordTokenTtl time.Duration, activationTokenTtl time.Duration) *Actions {
+	return &Actions{db: db, clock: clock, passwordTokenTtl: passwordTokenTtl, activationTokenTtl: activationTokenTtl}
 }
 
 func (a *Actions) GetActivateAction(token string) (*model.Action, error) {
@@ -42,7 +43,25 @@ func (a *Actions) GetActivateAction(token string) (*model.Action, error) {
 	if action == nil {
 		return nil, model.NewServiceError("invalid activation token")
 	}
+	if a.isActivationExpired(action) {
+		return nil, model.NewServiceError("activation link has expired, please register again")
+	}
 	return action, err
+}
+
+func (a *Actions) IsActivationExpired(userId int64) (bool, error) {
+	action, err := a.db.GetAction(userId, ActionActivate)
+	if err != nil {
+		return false, err
+	}
+	if action == nil {
+		return true, nil
+	}
+	return a.isActivationExpired(action), nil
+}
+
+func (a *Actions) isActivationExpired(action *model.Action) bool {
+	return a.clock.Now().Sub(action.CreatedAt) > a.activationTokenTtl
 }
 
 func (a *Actions) GetPasswordAction(token string) (*model.Action, error) {

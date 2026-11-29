@@ -705,6 +705,29 @@ func (m *MySql) DeleteActionsCreatedBefore(actionTypeId uint64, before time.Time
 	return result.RowsAffected()
 }
 
+func (m *MySql) GetExpiredInactiveUserIds(activationActionTypeId uint64, before time.Time, limit int) ([]int64, error) {
+	rows, err := m.db.Query(
+		"SELECT u.id FROM user u "+
+			"WHERE u.active = false AND u.registered_at < ? "+
+			"AND NOT EXISTS (SELECT 1 FROM action a WHERE a.user_id = u.id AND a.action_type_id = ? AND a.created_at >= ?) "+
+			"ORDER BY u.id LIMIT ?", before, activationActionTypeId, before, limit)
+	if err != nil {
+		log.Println("unable to query expired inactive users: ", err)
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			log.Println("unable to scan expired inactive user: ", err)
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 func (m *MySql) GetCount(query string) (int64, error) {
 	row := m.db.QueryRow(query)
 	var count int64

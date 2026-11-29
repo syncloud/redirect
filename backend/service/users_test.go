@@ -10,8 +10,9 @@ import (
 )
 
 type UsersDbStub struct {
-	user   *model.User
-	action *model.Action
+	user          *model.User
+	action        *model.Action
+	deletedUserId int64
 }
 
 func (db *UsersDbStub) GetUserByUpdateToken(updateToken string) (*model.User, error) {
@@ -50,12 +51,18 @@ func (db *UsersDbStub) InsertUser(user *model.User) (int64, error) {
 	return user.Id, nil
 }
 
-func (db *UsersDbStub) DeleteUser(_ int64) error {
+func (db *UsersDbStub) DeleteUser(userId int64) error {
+	db.deletedUserId = userId
 	return nil
 }
 
 type UsersActionsStub struct {
-	action *model.Action
+	action            *model.Action
+	activationExpired bool
+}
+
+func (a *UsersActionsStub) IsActivationExpired(_ int64) (bool, error) {
+	return a.activationExpired, nil
 }
 
 func (a *UsersActionsStub) GetActivateAction(_ string) (*model.Action, error) {
@@ -238,6 +245,49 @@ func TestUserCreateExistingEmail(t *testing.T) {
 	password := "password"
 	user, err := users.CreateNewUser(model.UserCreateRequest{Email: &user.Email, Password: &password})
 	assert.NotNil(t, err)
+}
+
+func TestUserCreate_ExistingInactive_ActivationPending_Rejected(t *testing.T) {
+	db := &UsersDbStub{user: &model.User{Id: 5, Email: "test@example.com", Active: false}}
+	actions := &UsersActionsStub{activationExpired: false}
+	users := &Users{db, true, actions, &UsersMailStub{}, &SubscriptionsStub{}}
+
+	email := "test@example.com"
+	password := "password"
+	_, err := users.CreateNewUser(model.UserCreateRequest{Email: &email, Password: &password})
+
+	assert.Error(t, err)
+	assert.Equal(t, int64(0), db.deletedUserId)
+}
+
+func TestUserCreate_ExistingInactive_ActivationExpired_StartsOver(t *testing.T) {
+	db := &UsersDbStub{user: &model.User{Id: 5, Email: "test@example.com", PasswordHash: Hash("old"), Active: false}}
+	actions := &UsersActionsStub{activationExpired: true}
+	users := &Users{db, true, actions, &UsersMailStub{}, &SubscriptionsStub{}}
+
+	email := "test@example.com"
+	password := "password"
+	user, err := users.CreateNewUser(model.UserCreateRequest{Email: &email, Password: &password})
+
+	assert.NoError(t, err)
+	assert.Equal(t, int64(5), db.deletedUserId)
+	assert.Equal(t, Hash(password), user.PasswordHash)
+	assert.False(t, user.Active)
+	assert.NotNil(t, actions.action)
+	assert.Equal(t, uint64(ActionActivate), actions.action.ActionTypeId)
+}
+
+func TestUserCreate_ExistingActive_ActivationExpired_Rejected(t *testing.T) {
+	db := &UsersDbStub{user: &model.User{Id: 5, Email: "test@example.com", Active: true}}
+	actions := &UsersActionsStub{activationExpired: true}
+	users := &Users{db, true, actions, &UsersMailStub{}, &SubscriptionsStub{}}
+
+	email := "test@example.com"
+	password := "password"
+	_, err := users.CreateNewUser(model.UserCreateRequest{Email: &email, Password: &password})
+
+	assert.Error(t, err)
+	assert.Equal(t, int64(0), db.deletedUserId)
 }
 
 func TestUserMissingEmail(t *testing.T) {

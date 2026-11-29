@@ -11,21 +11,34 @@ import (
 )
 
 type DatabaseStub struct {
-	user            *model.User
-	userDeleted     int64
-	actionDeleted   int64
-	actions         []*model.Action
-	deleteActionErr error
+	user              *model.User
+	userDeleted       int64
+	actionDeleted     int64
+	actions           []*model.Action
+	deleteActionErr   error
+	expiredInactive   []int64
+	expiredBefore     time.Time
+	expiredActionType uint64
+	usersDeleted      []int64
+	actionsDeleted    []int64
 }
 
 func (d *DatabaseStub) DeleteUser(userId int64) error {
 	d.userDeleted = userId
+	d.usersDeleted = append(d.usersDeleted, userId)
 	return nil
 }
 
 func (d *DatabaseStub) DeleteActions(userId int64) error {
 	d.actionDeleted = userId
+	d.actionsDeleted = append(d.actionsDeleted, userId)
 	return nil
+}
+
+func (d *DatabaseStub) GetExpiredInactiveUserIds(activationActionTypeId uint64, before time.Time, _ int) ([]int64, error) {
+	d.expiredActionType = activationActionTypeId
+	d.expiredBefore = before
+	return d.expiredInactive, nil
 }
 
 func (d *DatabaseStub) DeleteActionsCreatedBefore(actionTypeId uint64, before time.Time) (int64, error) {
@@ -146,7 +159,7 @@ func (r *RemoverStub) DeleteAllDomains(userId int64) error {
 }
 
 func newTestCleaner(database Database, state State, mail Mail, remover Remover, checker SubscriptionChecker) *Cleaner {
-	return NewCleaner(database, state, mail, remover, checker, service.ActionPassword, time.Hour, true, log.Default())
+	return NewCleaner(database, state, mail, remover, checker, service.ActionPassword, time.Hour, service.ActionActivate, 24*time.Hour, true, log.Default())
 }
 
 func TestCleaner_Purge_ExpiredPasswordActions(t *testing.T) {
@@ -163,11 +176,57 @@ func TestCleaner_Purge_ExpiredPasswordActions(t *testing.T) {
 	assert.Equal(t, []*model.Action{fresh, activation}, database.actions)
 }
 
+func TestCleaner_PurgeExpiredActivations_RemovesSilently(t *testing.T) {
+	now := time.Now()
+	database := &DatabaseStub{expiredInactive: []int64{3, 7}}
+	mail := &MailStub{}
+	remover := &RemoverStub{}
+
+	cleaner := newTestCleaner(database, &StateStub{}, mail, remover, &CheckerStub{})
+	err := cleaner.PurgeExpiredActivations(now)
+
+	assert.NoError(t, err)
+	assert.Equal(t, uint64(service.ActionActivate), database.expiredActionType)
+	assert.Equal(t, now.Add(-24*time.Hour), database.expiredBefore)
+	assert.Equal(t, []int64{3, 7}, database.actionsDeleted)
+	assert.Equal(t, []int64{3, 7}, database.usersDeleted)
+	assert.True(t, remover.domainsRemoved)
+	assert.False(t, mail.removed)
+}
+
+func TestCleaner_PurgeExpiredActivations_Nothing(t *testing.T) {
+	database := &DatabaseStub{}
+	remover := &RemoverStub{}
+
+	cleaner := newTestCleaner(database, &StateStub{}, &MailStub{}, remover, &CheckerStub{})
+	err := cleaner.PurgeExpiredActivations(time.Now())
+
+	assert.NoError(t, err)
+	assert.Empty(t, database.usersDeleted)
+	assert.False(t, remover.domainsRemoved)
+}
+
+func TestCleaner_Clean_Inactive_NoEmails(t *testing.T) {
+	now := time.Now()
+	user := &model.User{Id: 2, Active: false, RegisteredAt: now}
+	database := &DatabaseStub{user: user}
+	state := &StateStub{userId: 1}
+	mail := &MailStub{}
+	cleaner := newTestCleaner(database, state, mail, &RemoverStub{}, &CheckerStub{})
+
+	err := cleaner.Clean(now)
+
+	assert.NoError(t, err)
+	assert.Equal(t, int64(2), state.userId)
+	assert.True(t, user.IsStatusCreated())
+	assert.False(t, mail.welcome)
+}
+
 func TestCleaner_Purge_Error_DoesNotStopTheUserCursor(t *testing.T) {
 	now := time.Now()
 	subscriptionId := "1"
 	database := &DatabaseStub{
-		user:            &model.User{Id: 2, SubscriptionId: &subscriptionId},
+		user:            &model.User{Id: 2, Active: true, SubscriptionId: &subscriptionId},
 		deleteActionErr: errors.New("db is down"),
 	}
 	state := &StateStub{userId: 1}
@@ -184,7 +243,7 @@ func TestCleaner_Purge_Error_DoesNotStopTheUserCursor(t *testing.T) {
 func TestCleaner_Clean_Subscribed_Skip(t *testing.T) {
 	now := time.Now()
 	subscriptionId := "1"
-	database := &DatabaseStub{user: &model.User{Id: 2, SubscriptionId: &subscriptionId}}
+	database := &DatabaseStub{user: &model.User{Id: 2, Active: true, SubscriptionId: &subscriptionId}}
 	state := &StateStub{userId: 1}
 	mail := &MailStub{}
 	remover := &RemoverStub{}
@@ -200,7 +259,7 @@ func TestCleaner_Clean_Subscribed_Skip(t *testing.T) {
 
 func TestCleaner_Clean_Locked_Skip(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2}
+	user := &model.User{Id: 2, Active: true}
 	user.Lock(now)
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
@@ -217,7 +276,7 @@ func TestCleaner_Clean_Locked_Skip(t *testing.T) {
 
 func TestCleaner_Clean_StatusCreated_SendWelcome(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2, RegisteredAt: now}
+	user := &model.User{Id: 2, Active: true, RegisteredAt: now}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
 	mail := &MailStub{}
@@ -234,7 +293,7 @@ func TestCleaner_Clean_StatusCreated_SendWelcome(t *testing.T) {
 
 func TestCleaner_Clean_StatusCreated_SendWelcome_Once(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2, RegisteredAt: now}
+	user := &model.User{Id: 2, Active: true, RegisteredAt: now}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
 	mail := &MailStub{}
@@ -259,7 +318,7 @@ func TestCleaner_Clean_StatusCreated_SendWelcome_Once(t *testing.T) {
 
 func TestCleaner_Clean_StatusWelcomeSent_LessThan7Days_Skip(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2, RegisteredAt: now.AddDate(0, 0, -6)}
+	user := &model.User{Id: 2, Active: true, RegisteredAt: now.AddDate(0, 0, -6)}
 	user.WelcomeEmailSent(now)
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
@@ -277,7 +336,7 @@ func TestCleaner_Clean_StatusWelcomeSent_LessThan7Days_Skip(t *testing.T) {
 
 func TestCleaner_Clean_StatusWelcomeSent_MoreThan7Days_SendPlanReminder(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2}
+	user := &model.User{Id: 2, Active: true}
 	user.WelcomeEmailSent(now.AddDate(0, 0, -8))
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
@@ -295,7 +354,7 @@ func TestCleaner_Clean_StatusWelcomeSent_MoreThan7Days_SendPlanReminder(t *testi
 
 func TestCleaner_Clean_StatusPlanSent_LessThan13Days_Skip(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2}
+	user := &model.User{Id: 2, Active: true}
 	user.PlanEmailSent(now.AddDate(0, 0, -12))
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
@@ -310,7 +369,7 @@ func TestCleaner_Clean_StatusPlanSent_LessThan13Days_Skip(t *testing.T) {
 
 func TestCleaner_Clean_StatusPlanSent_MoreThan13Days_SendLockEmail(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2}
+	user := &model.User{Id: 2, Active: true}
 	user.PlanEmailSent(now.AddDate(0, 0, -14))
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
@@ -326,7 +385,7 @@ func TestCleaner_Clean_StatusPlanSent_MoreThan13Days_SendLockEmail(t *testing.T)
 
 func TestCleaner_Clean_Welcome_DoesNotAlsoSendPlanReminder(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2}
+	user := &model.User{Id: 2, Active: true}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
 	mail := &MailStub{}
@@ -340,7 +399,7 @@ func TestCleaner_Clean_Welcome_DoesNotAlsoSendPlanReminder(t *testing.T) {
 
 func TestCleaner_Clean_StatusLockSoonSent_LessThan10Days_Skip(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2}
+	user := &model.User{Id: 2, Active: true}
 	user.LockEmailSent(now.AddDate(0, 0, -9))
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
@@ -359,7 +418,7 @@ func TestCleaner_Clean_StatusLockSoonSent_LessThan10Days_Skip(t *testing.T) {
 
 func TestCleaner_Clean_StatusLockSoonSent_MoreThan10Days_Lock(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2}
+	user := &model.User{Id: 2, Active: true}
 	user.LockEmailSent(now.AddDate(0, 0, -11))
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
@@ -379,7 +438,7 @@ func TestCleaner_Clean_StatusLockSoonSent_MoreThan10Days_Lock(t *testing.T) {
 
 func TestCleaner_Clean_StatusLocked_MoreThan10Days_Remove(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2}
+	user := &model.User{Id: 2, Active: true}
 	user.Lock(now.AddDate(0, 0, -11))
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
@@ -396,7 +455,7 @@ func TestCleaner_Clean_StatusLocked_MoreThan10Days_Remove(t *testing.T) {
 
 func TestCleaner_Clean_StatusLocked_LessThan10Days_NotRemove(t *testing.T) {
 	now := time.Now()
-	user := &model.User{Id: 2}
+	user := &model.User{Id: 2, Active: true}
 	user.Lock(now.AddDate(0, 0, -9))
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
@@ -415,7 +474,7 @@ func TestCleaner_Clean_Crypto_SkipForNow(t *testing.T) {
 	now := time.Now()
 	subscriptionId := "1"
 	subscriptionType := model.SubscriptionTypeCrypto
-	user := &model.User{Id: 2, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
+	user := &model.User{Id: 2, Active: true, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
 	mail := &MailStub{}
@@ -437,7 +496,7 @@ func TestCleaner_Clean_PayPalUnsubscribe_Lock(t *testing.T) {
 	now := time.Now()
 	subscriptionId := "1"
 	subscriptionType := model.SubscriptionTypePayPal
-	user := &model.User{Id: 2, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
+	user := &model.User{Id: 2, Active: true, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
 	mail := &MailStub{}
@@ -459,7 +518,7 @@ func TestCleaner_Clean_StripeInactive_Lock(t *testing.T) {
 	now := time.Now()
 	subscriptionId := "1"
 	subscriptionType := model.SubscriptionTypeStripe
-	user := &model.User{Id: 2, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
+	user := &model.User{Id: 2, Active: true, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
 	mail := &MailStub{}
@@ -480,7 +539,7 @@ func TestCleaner_Clean_Inactive_PaidPeriodNotEnded_KeepsDomain(t *testing.T) {
 	paidThrough := now.Add(24 * time.Hour)
 	subscriptionId := "1"
 	subscriptionType := model.SubscriptionTypeStripe
-	user := &model.User{Id: 2, Status: model.StatusSubscribed,
+	user := &model.User{Id: 2, Active: true, Status: model.StatusSubscribed,
 		SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
@@ -505,7 +564,7 @@ func TestCleaner_Clean_Inactive_PaidPeriodNotEnded_EmailSentOnce(t *testing.T) {
 	now := time.Now()
 	subscriptionId := "1"
 	subscriptionType := model.SubscriptionTypeStripe
-	user := &model.User{Id: 2, Status: model.StatusPlanEndingEmailSent,
+	user := &model.User{Id: 2, Active: true, Status: model.StatusPlanEndingEmailSent,
 		SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
@@ -525,7 +584,7 @@ func TestCleaner_Clean_Inactive_PaidPeriodEnded_DeletesDomain(t *testing.T) {
 	now := time.Now()
 	subscriptionId := "1"
 	subscriptionType := model.SubscriptionTypeStripe
-	user := &model.User{Id: 2, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
+	user := &model.User{Id: 2, Active: true, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
 	mail := &MailStub{}
@@ -546,7 +605,7 @@ func TestCleaner_Clean_StripeActive_Skip(t *testing.T) {
 	now := time.Now()
 	subscriptionId := "1"
 	subscriptionType := model.SubscriptionTypeStripe
-	user := &model.User{Id: 2, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
+	user := &model.User{Id: 2, Active: true, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
 	mail := &MailStub{}
@@ -578,7 +637,7 @@ func TestCleaner_Clean_GrantEnding_WarnsAndKeepsTheDomains(t *testing.T) {
 	now := time.Now()
 	subscriptionId := "1"
 	subscriptionType := model.SubscriptionTypeGrant
-	user := &model.User{Id: 2, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
+	user := &model.User{Id: 2, Active: true, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
 	mail := &MailStub{}
@@ -598,7 +657,7 @@ func TestCleaner_Clean_GrantOver_TakesTheDomainsBack(t *testing.T) {
 	now := time.Now()
 	subscriptionId := "1"
 	subscriptionType := model.SubscriptionTypeGrant
-	user := &model.User{Id: 2, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
+	user := &model.User{Id: 2, Active: true, SubscriptionId: &subscriptionId, SubscriptionType: &subscriptionType}
 	database := &DatabaseStub{user: user}
 	state := &StateStub{userId: 1}
 	mail := &MailStub{}
