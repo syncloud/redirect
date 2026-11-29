@@ -132,6 +132,47 @@ def test_user_create_existing_case_difference(domain, artifact_dir):
     assert "already registered" in response.text, response.text
 
 
+def test_user_activation_expired_signup_starts_over(domain, artifact_dir):
+    email = 'activation_expired@syncloud.test'
+    smtp.clear()
+    response = requests.post('https://www.{0}/api/user/create'.format(domain),
+                             json={'email': email, 'password': 'pass123456'}, verify=False)
+    assert response.status_code == 200, response.text
+    old_token = smtp.wait_for_token(artifact_dir)
+    assert old_token is not None, 'no activation email arrived'
+    smtp.clear()
+
+    response = requests.post('https://www.{0}/api/user/create'.format(domain),
+                             json={'email': email, 'password': 'pass123456'}, verify=False)
+    assert response.status_code == 400, response.text
+    assert "already registered" in response.text, response.text
+
+    time.sleep(50)
+
+    response = requests.post('https://www.{0}/api/user/activate'.format(domain),
+                             json={'token': old_token}, verify=False)
+    assert response.status_code == 400, response.text
+    assert "expired" in response.text, response.text
+
+    new_password = 'new_pass123456'
+    response = requests.post('https://www.{0}/api/user/create'.format(domain),
+                             json={'email': email, 'password': new_password}, verify=False)
+    assert response.status_code == 200, response.text
+    new_token = smtp.wait_for_token(artifact_dir)
+    assert new_token is not None, 'no activation email arrived after signing up again'
+    assert new_token != old_token
+    smtp.clear()
+
+    response = requests.post('https://www.{0}/api/user/activate'.format(domain),
+                             json={'token': new_token}, verify=False)
+    assert response.status_code == 200, (response.text, new_token)
+
+    response = requests.get('https://api.{0}/user/get'.format(domain),
+                            params={'email': email, 'password': new_password},
+                            verify=False)
+    assert response.status_code == 200, response.text
+
+
 def test_get_user_data(domain, artifact_dir):
     email = 'test-get-user-data@syncloud.test'
     password = 'pass123456'

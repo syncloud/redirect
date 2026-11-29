@@ -43,6 +43,7 @@ func (w WwwNsCheckerStub) Check(_ int64, _ string) (*model.NameServerCheckResult
 
 type WwwUsersStub struct {
 	authenticated bool
+	activateErr   error
 }
 
 func (w WwwUsersStub) GetUser(id int64) (*model.User, error) {
@@ -82,7 +83,7 @@ func (w WwwUsersStub) Unsubscribe(_ *model.User) error {
 }
 
 func (w WwwUsersStub) Activate(_ string) error {
-	panic("implement me")
+	return w.activateErr
 }
 
 func (w WwwUsersStub) Delete(_ int64) error {
@@ -684,4 +685,51 @@ func TestPlanRedeemPassesOnWhyACodeWasRefused(t *testing.T) {
 	if refused.Error() != grant.ErrUsedUp.Error() {
 		t.Fatalf("message %q", refused.Error())
 	}
+}
+
+func activateWww(users *WwwUsersStub) *Www {
+	return NewWww(
+		&WwwDomainsStub{},
+		&WwwNsCheckerStub{},
+		users,
+		&WwwActionsStub{},
+		&WwwMailStub{},
+		&WwwStripeStub{},
+		&WwwOrdersStub{},
+		&WwwGrantsStub{},
+		&WwwRelayStub{},
+		&WwwMailRelayStub{},
+		&WwwPayPalStub{},
+		metrics.New(),
+		"example.com",
+		[]byte("secret_key"),
+		"",
+		1000,
+		10000,
+		1000,
+		10000,
+		log.Default(),
+	)
+}
+
+func TestWebUserActivate_ServiceError_IsClientError(t *testing.T) {
+	www := activateWww(&WwwUsersStub{activateErr: model.NewServiceError("activation link has expired, please register again")})
+	req := httptest.NewRequest("POST", "/api/user/activate", strings.NewReader(`{"token":"token"}`))
+
+	_, err := www.WebUserActivate(nil, req)
+
+	response, status := ErrorToResponse(err)
+	assert.Equal(t, 400, status)
+	assert.Equal(t, "activation link has expired, please register again", response.Message)
+}
+
+func TestWebUserActivate_InternalError_Hidden(t *testing.T) {
+	www := activateWww(&WwwUsersStub{activateErr: errors.New("db is down")})
+	req := httptest.NewRequest("POST", "/api/user/activate", strings.NewReader(`{"token":"token"}`))
+
+	_, err := www.WebUserActivate(nil, req)
+
+	response, status := ErrorToResponse(err)
+	assert.Equal(t, 500, status)
+	assert.Equal(t, "invalid request", response.Message)
 }

@@ -22,6 +22,7 @@ type UsersDb interface {
 
 type UsersActions interface {
 	GetActivateAction(token string) (*model.Action, error)
+	IsActivationExpired(userId int64) (bool, error)
 	UpsertActivateAction(userId int64) (*model.Action, error)
 	DeleteActions(userId int64) error
 	GetPasswordAction(token string) (*model.Action, error)
@@ -144,7 +145,21 @@ func (u *Users) CreateNewUser(request model.UserCreateRequest) (*model.User, err
 		return nil, err
 	}
 	if userByEmail != nil {
-		return nil, model.SingleParameterError("email", "Email is already registered")
+		if userByEmail.Active {
+			return nil, model.SingleParameterError("email", "Email is already registered")
+		}
+		expired, err := u.actions.IsActivationExpired(userByEmail.Id)
+		if err != nil {
+			return nil, err
+		}
+		if !expired {
+			return nil, model.SingleParameterError("email", "Email is already registered")
+		}
+		err = u.Delete(userByEmail.Id)
+		if err != nil {
+			return nil, err
+		}
+		log.Printf("expired unactivated user removed")
 	}
 
 	updateToken := utils.Uuid()

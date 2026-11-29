@@ -51,7 +51,7 @@ func (c *ClockStub) Now() time.Time {
 func TestUpsert(t *testing.T) {
 
 	db := &ActionsDbStub{nil}
-	actions := NewActions(db, &ClockStub{now: time.Now()}, time.Hour)
+	actions := NewActions(db, &ClockStub{now: time.Now()}, time.Hour, 24*time.Hour)
 
 	user := &model.User{Id: 1, Email: "test@example.com", PasswordHash: "pass", Active: true, UpdateToken: "token", Timestamp: time.Now()}
 	action, err := actions.UpsertActivateAction(user.Id)
@@ -64,7 +64,7 @@ func TestUpsert(t *testing.T) {
 func TestUpsert_New_CreatedNow(t *testing.T) {
 	now := time.Now()
 	db := &ActionsDbStub{nil}
-	actions := NewActions(db, &ClockStub{now: now}, time.Hour)
+	actions := NewActions(db, &ClockStub{now: now}, time.Hour, 24*time.Hour)
 
 	action, err := actions.UpsertPasswordAction(1)
 
@@ -83,7 +83,7 @@ func TestUpsert_Existing_ResetsCreatedAt(t *testing.T) {
 		CreatedAt:    now.Add(-10 * 24 * time.Hour),
 	}
 	db := &ActionsDbStub{action: existing}
-	actions := NewActions(db, &ClockStub{now: now}, time.Hour)
+	actions := NewActions(db, &ClockStub{now: now}, time.Hour, 24*time.Hour)
 
 	action, err := actions.UpsertPasswordAction(1)
 
@@ -98,7 +98,7 @@ func TestGetPasswordAction_Fresh(t *testing.T) {
 	db := &ActionsDbStub{action: &model.Action{
 		Id: 1, ActionTypeId: ActionPassword, UserId: 1, Token: "token", CreatedAt: now.Add(-30 * time.Minute),
 	}}
-	actions := NewActions(db, &ClockStub{now: now}, time.Hour)
+	actions := NewActions(db, &ClockStub{now: now}, time.Hour, 24*time.Hour)
 
 	action, err := actions.GetPasswordAction("token")
 
@@ -111,7 +111,7 @@ func TestGetPasswordAction_Expired(t *testing.T) {
 	db := &ActionsDbStub{action: &model.Action{
 		Id: 1, ActionTypeId: ActionPassword, UserId: 1, Token: "token", CreatedAt: now.Add(-2 * time.Hour),
 	}}
-	actions := NewActions(db, &ClockStub{now: now}, time.Hour)
+	actions := NewActions(db, &ClockStub{now: now}, time.Hour, 24*time.Hour)
 
 	action, err := actions.GetPasswordAction("token")
 
@@ -119,15 +119,63 @@ func TestGetPasswordAction_Expired(t *testing.T) {
 	assert.Nil(t, action)
 }
 
-func TestGetActivateAction_Old_StillValid(t *testing.T) {
+func TestGetActivateAction_Fresh(t *testing.T) {
 	now := time.Now()
 	db := &ActionsDbStub{action: &model.Action{
-		Id: 1, ActionTypeId: ActionActivate, UserId: 1, Token: "token", CreatedAt: now.Add(-10000 * time.Hour),
+		Id: 1, ActionTypeId: ActionActivate, UserId: 1, Token: "token", CreatedAt: now.Add(-23 * time.Hour),
 	}}
-	actions := NewActions(db, &ClockStub{now: now}, time.Hour)
+	actions := NewActions(db, &ClockStub{now: now}, time.Hour, 24*time.Hour)
 
 	action, err := actions.GetActivateAction("token")
 
 	assert.NoError(t, err)
 	assert.NotNil(t, action)
+}
+
+func TestGetActivateAction_Expired(t *testing.T) {
+	now := time.Now()
+	db := &ActionsDbStub{action: &model.Action{
+		Id: 1, ActionTypeId: ActionActivate, UserId: 1, Token: "token", CreatedAt: now.Add(-25 * time.Hour),
+	}}
+	actions := NewActions(db, &ClockStub{now: now}, time.Hour, 24*time.Hour)
+
+	action, err := actions.GetActivateAction("token")
+
+	assert.Error(t, err)
+	assert.Nil(t, action)
+}
+
+func TestIsActivationExpired_Fresh(t *testing.T) {
+	now := time.Now()
+	db := &ActionsDbStub{action: &model.Action{
+		Id: 1, ActionTypeId: ActionActivate, UserId: 1, Token: "token", CreatedAt: now.Add(-time.Hour),
+	}}
+	actions := NewActions(db, &ClockStub{now: now}, time.Hour, 24*time.Hour)
+
+	expired, err := actions.IsActivationExpired(1)
+
+	assert.NoError(t, err)
+	assert.False(t, expired)
+}
+
+func TestIsActivationExpired_Old(t *testing.T) {
+	now := time.Now()
+	db := &ActionsDbStub{action: &model.Action{
+		Id: 1, ActionTypeId: ActionActivate, UserId: 1, Token: "token", CreatedAt: now.Add(-25 * time.Hour),
+	}}
+	actions := NewActions(db, &ClockStub{now: now}, time.Hour, 24*time.Hour)
+
+	expired, err := actions.IsActivationExpired(1)
+
+	assert.NoError(t, err)
+	assert.True(t, expired)
+}
+
+func TestIsActivationExpired_NoAction(t *testing.T) {
+	actions := NewActions(&ActionsDbStub{}, &ClockStub{now: time.Now()}, time.Hour, 24*time.Hour)
+
+	expired, err := actions.IsActivationExpired(1)
+
+	assert.NoError(t, err)
+	assert.True(t, expired)
 }

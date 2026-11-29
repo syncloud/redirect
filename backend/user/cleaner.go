@@ -13,7 +13,10 @@ type Database interface {
 	DeleteUser(userId int64) error
 	DeleteActions(userId int64) error
 	DeleteActionsCreatedBefore(actionTypeId uint64, before time.Time) (int64, error)
+	GetExpiredInactiveUserIds(activationActionTypeId uint64, before time.Time, limit int) ([]int64, error)
 }
+
+const expiredActivationBatchSize = 100
 
 type State interface {
 	Get() (int64, error)
@@ -40,15 +43,17 @@ type SubscriptionChecker interface {
 }
 
 type Cleaner struct {
-	database             Database
-	state                State
-	mail                 Mail
-	remover              Remover
-	checker              SubscriptionChecker
-	passwordActionTypeId uint64
-	passwordTokenTtl     time.Duration
-	enabled              bool
-	logger               *zap.Logger
+	database               Database
+	state                  State
+	mail                   Mail
+	remover                Remover
+	checker                SubscriptionChecker
+	passwordActionTypeId   uint64
+	passwordTokenTtl       time.Duration
+	activationActionTypeId uint64
+	activationTokenTtl     time.Duration
+	enabled                bool
+	logger                 *zap.Logger
 }
 
 func NewCleaner(
@@ -59,18 +64,22 @@ func NewCleaner(
 	checker SubscriptionChecker,
 	passwordActionTypeId uint64,
 	passwordTokenTtl time.Duration,
+	activationActionTypeId uint64,
+	activationTokenTtl time.Duration,
 	enabled bool,
 	logger *zap.Logger) *Cleaner {
 	return &Cleaner{
-		database:             database,
-		state:                state,
-		mail:                 mail,
-		remover:              remover,
-		checker:              checker,
-		passwordActionTypeId: passwordActionTypeId,
-		passwordTokenTtl:     passwordTokenTtl,
-		enabled:              enabled,
-		logger:               logger,
+		database:               database,
+		state:                  state,
+		mail:                   mail,
+		remover:                remover,
+		checker:                checker,
+		passwordActionTypeId:   passwordActionTypeId,
+		passwordTokenTtl:       passwordTokenTtl,
+		activationActionTypeId: activationActionTypeId,
+		activationTokenTtl:     activationTokenTtl,
+		enabled:                enabled,
+		logger:                 logger,
 	}
 }
 
@@ -86,6 +95,10 @@ func (c *Cleaner) Start() error {
 			err := c.PurgeExpiredPasswordActions(now)
 			if err != nil {
 				c.logger.Error("unable to purge expired password actions", zap.Error(err))
+			}
+			err = c.PurgeExpiredActivations(now)
+			if err != nil {
+				c.logger.Error("unable to purge expired activations", zap.Error(err))
 			}
 			err = c.Clean(now)
 			if err != nil {
@@ -108,6 +121,31 @@ func (c *Cleaner) PurgeExpiredPasswordActions(now time.Time) error {
 	return nil
 }
 
+func (c *Cleaner) PurgeExpiredActivations(now time.Time) error {
+	ids, err := c.database.GetExpiredInactiveUserIds(c.activationActionTypeId, now.Add(-c.activationTokenTtl), expiredActivationBatchSize)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		err = c.remover.DeleteAllDomains(id)
+		if err != nil {
+			return err
+		}
+		err = c.database.DeleteActions(id)
+		if err != nil {
+			return err
+		}
+		err = c.database.DeleteUser(id)
+		if err != nil {
+			return err
+		}
+	}
+	if len(ids) > 0 {
+		c.logger.Info("purged expired unactivated users", zap.Int("count", len(ids)))
+	}
+	return nil
+}
+
 func (c *Cleaner) Clean(now time.Time) error {
 	userId, err := c.state.Get()
 	if err != nil {
@@ -126,6 +164,9 @@ func (c *Cleaner) Clean(now time.Time) error {
 	user, err := c.database.GetUser(id)
 	if err != nil {
 		return err
+	}
+	if !user.Active {
+		return c.state.Set(id)
 	}
 	if user.IsSubscribed() {
 		c.logger.Info("cleaner user subscribed")

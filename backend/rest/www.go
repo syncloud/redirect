@@ -803,6 +803,10 @@ func (w *Www) WebUserActivate(_ http.ResponseWriter, req *http.Request) (interfa
 	err = w.users.Activate(request.Token)
 	if err != nil {
 		w.logger.Error("unable to activate user", zap.Error(err))
+		var serviceErr *model.ServiceError
+		if errors.As(err, &serviceErr) {
+			return nil, serviceErr
+		}
 		return nil, errors.New("invalid request")
 	}
 	return "User was activated", nil
