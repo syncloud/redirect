@@ -312,6 +312,40 @@ def test_free_domain_availability(domain, artifact_dir):
     assert response.status_code == 400, response.text
 
 
+def test_user_change_password(domain, artifact_dir):
+    email = 'test_user_change_password@syncloud.test'
+    password = 'pass123456'
+    create_user(domain, email, password, artifact_dir)
+    session = requests.Session()
+    response = session.post('https://www.{0}/api/user/login'.format(domain),
+                            json={'email': email, 'password': password}, verify=False)
+    assert response.status_code == 200, response.text
+
+    response = session.post('https://www.{0}/api/user/password'.format(domain),
+                            json={'current_password': 'wrong_password', 'password': 'new_pass123456'}, verify=False)
+    assert response.status_code == 400, response.text
+    assert 'current_password' in response.text, response.text
+
+    response = session.post('https://www.{0}/api/user/password'.format(domain),
+                            json={'current_password': password, 'password': 'new_pass123456'}, verify=False)
+    assert response.status_code == 200, response.text
+    assert smtp.wait_for_body('password of your Syncloud account was just changed', artifact_dir) is not None
+    smtp.clear()
+
+    response = requests.get('https://api.{0}/user/get'.format(domain),
+                            params={'email': email, 'password': password}, verify=False)
+    assert response.status_code != 200, response.text
+    response = requests.get('https://api.{0}/user/get'.format(domain),
+                            params={'email': email, 'password': 'new_pass123456'}, verify=False)
+    assert response.status_code == 200, response.text
+
+
+def test_user_change_password_requires_session(domain):
+    response = requests.post('https://www.{0}/api/user/password'.format(domain),
+                             json={'current_password': 'a', 'password': 'new_pass123456'}, verify=False)
+    assert response.status_code == 401, response.text
+
+
 def test_user_reset_password_sent_mail(domain, artifact_dir):
     email = 'test_user_reset_password_sent_mail@syncloud.test'
     password = 'pass123456'

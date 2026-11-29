@@ -490,3 +490,89 @@ test('Stripe Checkout', async () => {
   Object.defineProperty(window, 'location', { configurable: true, writable: true, value: originalLocation })
   wrapper.unmount()
 })
+
+test('Change password', async () => {
+  let request
+
+  const mock = new MockAdapter(axios)
+  mock.onGet('/api/user').reply(200, { data: { active: true, email: 'test@example.com', notification_enabled: true } })
+  mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
+  mock.onPost('/api/user/password').reply(function (config) {
+    request = JSON.parse(config.data)
+    return [200, { success: true, data: 'Password was changed' }]
+  })
+
+  const wrapper = mount(Account, {
+    attachTo: document.body,
+    global: {
+      components: { RouterLink: RouterLinkStub },
+      stubs: {
+        CustomDialog: true,
+        'el-col': ElCol,
+        'el-row': ElRow,
+        'el-radio-button': ElRadioButton,
+        'el-radio-group': ElRadioGroup,
+        'el-button': ElButton,
+        'el-image': ElImage,
+        'el-input': ElInput,
+        'el-icon': ElIcon,
+        'el-switch': ElSwitch,
+        'el-card': ElCard,
+        'el-tag': ElTag
+      }
+    }
+  })
+  await flushPromises()
+
+  await wrapper.find('[data-testid="password-current"]').setValue('password1')
+  await wrapper.find('[data-testid="password-new"]').setValue('password2')
+  await wrapper.find('[data-testid="password-submit"]').trigger('click')
+  await flushPromises()
+
+  expect(request).toEqual({ current_password: 'password1', password: 'password2' })
+  expect(wrapper.find('[data-testid="password-changed"]').exists()).toBe(true)
+  expect(wrapper.find('[data-testid="password-current"]').element.value).toBe('')
+  wrapper.unmount()
+})
+
+test('Change password shows the wrong password error', async () => {
+  const mock = new MockAdapter(axios)
+  mock.onGet('/api/user').reply(200, { data: { active: true, email: 'test@example.com', notification_enabled: true } })
+  mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
+  mock.onPost('/api/user/password').reply(400, {
+    success: false,
+    message: "There's an error in parameters",
+    parameters_messages: [{ parameter: 'current_password', messages: ['Wrong password'] }]
+  })
+
+  const wrapper = mount(Account, {
+    attachTo: document.body,
+    global: {
+      components: { RouterLink: RouterLinkStub },
+      stubs: {
+        CustomDialog: true,
+        'el-col': ElCol,
+        'el-row': ElRow,
+        'el-radio-button': ElRadioButton,
+        'el-radio-group': ElRadioGroup,
+        'el-button': ElButton,
+        'el-image': ElImage,
+        'el-input': ElInput,
+        'el-icon': ElIcon,
+        'el-switch': ElSwitch,
+        'el-card': ElCard,
+        'el-tag': ElTag
+      }
+    }
+  })
+  await flushPromises()
+
+  await wrapper.find('[data-testid="password-current"]').setValue('wrong')
+  await wrapper.find('[data-testid="password-new"]').setValue('password2')
+  await wrapper.find('[data-testid="password-submit"]').trigger('click')
+  await flushPromises()
+
+  expect(wrapper.find('[data-testid="password-error"]').text()).toBe('Wrong password')
+  expect(wrapper.find('[data-testid="password-changed"]').exists()).toBe(false)
+  wrapper.unmount()
+})

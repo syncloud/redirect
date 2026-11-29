@@ -124,6 +124,11 @@ func (a *UsersMailStub) SendResetPassword(to string, token string) error {
 	return nil
 }
 
+func (a *UsersMailStub) SendPasswordChanged(to string) error {
+	a.sentEmail = &to
+	return nil
+}
+
 type SubscriptionsStub struct {
 }
 
@@ -419,6 +424,65 @@ func TestPasswordReset(t *testing.T) {
 	assert.Nil(t, err)
 	_, err = users.Authenticate(&email, &password2)
 	assert.Nil(t, err)
+}
+
+func TestChangePassword_Success(t *testing.T) {
+	db := &UsersDbStub{}
+	mail := &UsersMailStub{}
+	users := &Users{db, false, &UsersActionsStub{}, mail, &SubscriptionsStub{}}
+	user := &model.User{Id: 1, Email: "test@example.com", PasswordHash: Hash("password1"), Active: true}
+	current := "password1"
+	password := "password2"
+
+	err := users.ChangePassword(user, &model.UserPasswordChangeRequest{CurrentPassword: &current, Password: &password})
+
+	assert.NoError(t, err)
+	assert.Equal(t, Hash(password), db.user.PasswordHash)
+	assert.Equal(t, "test@example.com", *mail.sentEmail)
+}
+
+func TestChangePassword_WrongCurrent(t *testing.T) {
+	db := &UsersDbStub{}
+	mail := &UsersMailStub{}
+	users := &Users{db, false, &UsersActionsStub{}, mail, &SubscriptionsStub{}}
+	user := &model.User{Id: 1, Email: "test@example.com", PasswordHash: Hash("password1"), Active: true}
+	current := "wrong"
+	password := "password2"
+
+	err := users.ChangePassword(user, &model.UserPasswordChangeRequest{CurrentPassword: &current, Password: &password})
+
+	paramError, ok := err.(*model.ParameterError)
+	assert.True(t, ok)
+	assert.Equal(t, "current_password", (*paramError.ParameterErrors)[0].Parameter)
+	assert.Nil(t, db.user)
+	assert.Nil(t, mail.sentEmail)
+}
+
+func TestChangePassword_MissingCurrent(t *testing.T) {
+	db := &UsersDbStub{}
+	users := &Users{db, false, &UsersActionsStub{}, &UsersMailStub{}, &SubscriptionsStub{}}
+	user := &model.User{Id: 1, Email: "test@example.com", PasswordHash: Hash("password1"), Active: true}
+	password := "password2"
+
+	err := users.ChangePassword(user, &model.UserPasswordChangeRequest{Password: &password})
+
+	assert.Error(t, err)
+	assert.Nil(t, db.user)
+}
+
+func TestChangePassword_NewTooShort(t *testing.T) {
+	db := &UsersDbStub{}
+	users := &Users{db, false, &UsersActionsStub{}, &UsersMailStub{}, &SubscriptionsStub{}}
+	user := &model.User{Id: 1, Email: "test@example.com", PasswordHash: Hash("password1"), Active: true}
+	current := "password1"
+	password := "short"
+
+	err := users.ChangePassword(user, &model.UserPasswordChangeRequest{CurrentPassword: &current, Password: &password})
+
+	paramError, ok := err.(*model.ParameterError)
+	assert.True(t, ok)
+	assert.Equal(t, "password", (*paramError.ParameterErrors)[0].Parameter)
+	assert.Nil(t, db.user)
 }
 
 func TestHashNotEmpty(t *testing.T) {

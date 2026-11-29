@@ -40,6 +40,7 @@ type WwwUsers interface {
 	CreateNewUser(request model.UserCreateRequest) (*model.User, error)
 	Authenticate(email *string, password *string) (*model.User, error)
 	UserSetPassword(request *model.UserPasswordSetRequest) error
+	ChangePassword(user *model.User, request *model.UserPasswordChangeRequest) error
 	Save(user *model.User) error
 	Subscribe(user *model.User, subscriptionId string, subscriptionType int, plan string) error
 	Unsubscribe(user *model.User) error
@@ -195,6 +196,7 @@ func (w *Www) Start() error {
 	r.HandleFunc("/notification/enable", w.Secured(HandleUser(w.WebNotificationEnable))).Methods("POST")
 	r.HandleFunc("/notification/disable", w.Secured(HandleUser(w.WebNotificationDisable))).Methods("POST")
 	r.HandleFunc("/user", w.Secured(HandleUser(w.WebUserDelete))).Methods("DELETE")
+	r.HandleFunc("/user/password", w.Limited(w.Secured(HandleUser(w.UserChangePassword)))).Methods("POST")
 	r.HandleFunc("/user", w.Secured(HandleUser(w.WebUser))).Methods("GET")
 	r.HandleFunc("/domains", w.Secured(HandleUser(w.WebDomains))).Methods("GET")
 	r.HandleFunc("/relay/usage", w.Secured(HandleUser(w.WebRelayUsage))).Methods("GET")
@@ -844,6 +846,21 @@ func (w *Www) UserSetPassword(_ http.ResponseWriter, req *http.Request) (interfa
 	}
 	err = w.users.UserSetPassword(request)
 	return "Password was set successfully", err
+}
+
+func (w *Www) UserChangePassword(_ http.ResponseWriter, req *http.Request, user model.User) (interface{}, error) {
+	w.metrics.Request("user_change_password")
+	request := &model.UserPasswordChangeRequest{}
+	err := json.NewDecoder(req.Body).Decode(request)
+	if err != nil {
+		w.logger.Error("unable to parse user change password request", zap.Error(err))
+		return nil, errors.New("invalid request")
+	}
+	err = w.users.ChangePassword(&user, request)
+	if err != nil {
+		return nil, err
+	}
+	return "Password was changed", nil
 }
 
 func (w *Www) UserLogin(resp http.ResponseWriter, r *http.Request) (interface{}, error) {
