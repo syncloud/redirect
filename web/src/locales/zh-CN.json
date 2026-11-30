@@ -48,6 +48,11 @@
     "newPassword": "新密码",
     "changePassword": "更改密码",
     "passwordChanged": "密码已更改",
+    "emailTitle": "邮箱",
+    "emailPending": "确认链接已发送至 {email}。打开链接以完成更改。",
+    "emailCancel": "取消",
+    "newEmail": "新邮箱",
+    "changeEmail": "更改邮箱",
     "dangerZone": "危险区域",
     "deleteThisAccount": "删除此账户",
     "deleteDescription": "删除您的账户、所有域名和个人数据。",
@@ -80,6 +85,11 @@
     "message": "我们已向您发送了一个确认地址的链接。打开它以完成账户创建。",
     "noteBefore": "没有收到？请检查您的垃圾邮件文件夹，或",
     "noteLink": "重新注册"
+  },
+  "confirmEmail": {
+    "title": "邮箱更改",
+    "account": "前往账户",
+    "unknownToken": "未知令牌"
   },
   "devices": {
     "title": "设备",

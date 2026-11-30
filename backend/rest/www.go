@@ -41,6 +41,10 @@ type WwwUsers interface {
 	Authenticate(email *string, password *string) (*model.User, error)
 	UserSetPassword(request *model.UserPasswordSetRequest) error
 	ChangePassword(user *model.User, request *model.UserPasswordChangeRequest) error
+	RequestEmailChange(user *model.User, request *model.UserEmailChangeRequest) error
+	GetEmail(user *model.User) (*model.UserEmailResponse, error)
+	CancelEmailChange(user *model.User) error
+	ConfirmEmailChange(request *model.UserEmailConfirmRequest) error
 	Save(user *model.User) error
 	Subscribe(user *model.User, subscriptionId string, subscriptionType int, plan string) error
 	Unsubscribe(user *model.User) error
@@ -197,6 +201,10 @@ func (w *Www) Start() error {
 	r.HandleFunc("/notification/disable", w.Secured(HandleUser(w.WebNotificationDisable))).Methods("POST")
 	r.HandleFunc("/user", w.Secured(HandleUser(w.WebUserDelete))).Methods("DELETE")
 	r.HandleFunc("/user/password", w.Limited(w.Secured(HandleUser(w.UserChangePassword)))).Methods("POST")
+	r.HandleFunc("/user/email", w.Secured(HandleUser(w.UserEmail))).Methods("GET")
+	r.HandleFunc("/user/email", w.Limited(w.Secured(HandleUser(w.UserChangeEmail)))).Methods("POST")
+	r.HandleFunc("/user/email", w.Secured(HandleUser(w.UserCancelEmailChange))).Methods("DELETE")
+	r.HandleFunc("/user/email/confirm", w.Limited(Handle(w.UserConfirmEmail))).Methods("POST")
 	r.HandleFunc("/user", w.Secured(HandleUser(w.WebUser))).Methods("GET")
 	r.HandleFunc("/domains", w.Secured(HandleUser(w.WebDomains))).Methods("GET")
 	r.HandleFunc("/relay/usage", w.Secured(HandleUser(w.WebRelayUsage))).Methods("GET")
@@ -861,6 +869,51 @@ func (w *Www) UserChangePassword(_ http.ResponseWriter, req *http.Request, user 
 		return nil, err
 	}
 	return "Password was changed", nil
+}
+
+func (w *Www) UserEmail(_ http.ResponseWriter, _ *http.Request, user model.User) (interface{}, error) {
+	w.metrics.Request("user_email")
+	return w.users.GetEmail(&user)
+}
+
+func (w *Www) UserChangeEmail(_ http.ResponseWriter, req *http.Request, user model.User) (interface{}, error) {
+	w.metrics.Request("user_change_email")
+	request := &model.UserEmailChangeRequest{}
+	err := json.NewDecoder(req.Body).Decode(request)
+	if err != nil {
+		w.logger.Error("unable to parse user change email request", zap.Error(err))
+		return nil, errors.New("invalid request")
+	}
+	err = w.users.RequestEmailChange(&user, request)
+	if err != nil {
+		return nil, err
+	}
+	return "Confirmation link was sent to the new email", nil
+}
+
+func (w *Www) UserCancelEmailChange(_ http.ResponseWriter, _ *http.Request, user model.User) (interface{}, error) {
+	w.metrics.Request("user_cancel_email_change")
+	err := w.users.CancelEmailChange(&user)
+	if err != nil {
+		return nil, err
+	}
+	return "Email change was cancelled", nil
+}
+
+func (w *Www) UserConfirmEmail(_ http.ResponseWriter, req *http.Request) (interface{}, error) {
+	w.metrics.Request("user_confirm_email")
+	request := &model.UserEmailConfirmRequest{}
+	err := json.NewDecoder(req.Body).Decode(request)
+	if err != nil {
+		w.logger.Error("unable to parse user confirm email request", zap.Error(err))
+		return nil, errors.New("invalid request")
+	}
+	err = w.users.ConfirmEmailChange(request)
+	if err != nil {
+		w.logger.Error("unable to confirm email change", zap.Error(err))
+		return nil, err
+	}
+	return "Email was changed", nil
 }
 
 func (w *Www) UserLogin(resp http.ResponseWriter, r *http.Request) (interface{}, error) {

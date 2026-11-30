@@ -48,6 +48,11 @@
     "newPassword": "Nouveau mot de passe",
     "changePassword": "Changer le mot de passe",
     "passwordChanged": "Mot de passe modifié",
+    "emailTitle": "E-mail",
+    "emailPending": "Lien de confirmation envoyé à {email}. Ouvrez-le pour terminer le changement.",
+    "emailCancel": "Annuler",
+    "newEmail": "Nouvel e-mail",
+    "changeEmail": "Changer l'e-mail",
     "dangerZone": "Zone de danger",
     "deleteThisAccount": "Supprimer ce compte",
     "deleteDescription": "Supprimez votre compte, tous les domaines et les données personnelles.",
@@ -80,6 +85,11 @@
     "message": "Nous vous avons envoyé un lien pour confirmer votre adresse. Ouvrez-le pour terminer la création de votre compte.",
     "noteBefore": "Rien n'est arrivé ? Vérifiez votre dossier spam, ou",
     "noteLink": "essayez de vous inscrire à nouveau"
+  },
+  "confirmEmail": {
+    "title": "Changement d'e-mail",
+    "account": "Aller au compte",
+    "unknownToken": "Jeton inconnu"
   },
   "devices": {
     "title": "Appareils",

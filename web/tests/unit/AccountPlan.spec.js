@@ -48,6 +48,7 @@ function server (subscriptionId) {
     user.subscription_id = subscriptionId
   }
   mock.onGet('/api/user').reply(200, { data: user })
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(200, {
     data: {
       client_id: '2',
@@ -207,6 +208,7 @@ test('a plan request that fails is counted as a plan error', async () => {
   mock.onGet('/api/user').reply(200, {
     data: { active: true, email: 'test@example.com', notification_enabled: true, update_token: '0a' }
   })
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(500)
   const log = jest.spyOn(console, 'log').mockImplementation(() => {})
 
@@ -305,6 +307,7 @@ test('an included year is not quoted a price it will not be charged', async () =
       subscription_type: 4
     }
   })
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(200, { data: { client_id: '2' } })
   const wrapper = mount(Account, options)
   await flushPromises()

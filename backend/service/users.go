@@ -28,6 +28,10 @@ type UsersActions interface {
 	GetPasswordAction(token string) (*model.Action, error)
 	DeleteAction(actionId uint64) error
 	UpsertPasswordAction(userId int64) (*model.Action, error)
+	GetEmailAction(token string) (*model.Action, error)
+	GetPendingEmailAction(userId int64) (*model.Action, error)
+	UpsertEmailAction(userId int64, email string) (*model.Action, error)
+	DeleteEmailAction(userId int64) error
 }
 
 type UsersMail interface {
@@ -36,6 +40,8 @@ type UsersMail interface {
 	SendPlanUnSubscribed(to string) error
 	SendSetPassword(to string) error
 	SendPasswordChanged(to string) error
+	SendEmailChangeConfirm(to string, token string) error
+	SendEmailChanged(to string, email string) error
 	SendResetPassword(to string, token string) error
 }
 
@@ -296,6 +302,85 @@ func (u *Users) ChangePassword(user *model.User, request *model.UserPasswordChan
 		return err
 	}
 	return u.usersMail.SendPasswordChanged(user.Email)
+}
+
+func (u *Users) RequestEmailChange(user *model.User, request *model.UserEmailChangeRequest) error {
+	fieldValidator := validation.New()
+	email := fieldValidator.Email(request.Email)
+	if fieldValidator.HasErrors() {
+		return &model.ParameterError{ParameterErrors: fieldValidator.ToParametersMessages()}
+	}
+	if request.CurrentPassword == nil || Hash(*request.CurrentPassword) != user.PasswordHash {
+		return model.SingleParameterError("current_password", "Wrong password")
+	}
+	if *email == user.Email {
+		return model.SingleParameterError("email", "This is already your email")
+	}
+	existing, err := u.db.GetUserByEmail(*email)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		return model.SingleParameterError("email", "Email is already registered")
+	}
+	action, err := u.actions.UpsertEmailAction(user.Id, *email)
+	if err != nil {
+		return err
+	}
+	return u.usersMail.SendEmailChangeConfirm(*email, action.Token)
+}
+
+func (u *Users) GetEmail(user *model.User) (*model.UserEmailResponse, error) {
+	action, err := u.actions.GetPendingEmailAction(user.Id)
+	if err != nil {
+		return nil, err
+	}
+	response := &model.UserEmailResponse{Email: user.Email}
+	if action != nil {
+		response.PendingEmail = action.Email
+	}
+	return response, nil
+}
+
+func (u *Users) CancelEmailChange(user *model.User) error {
+	return u.actions.DeleteEmailAction(user.Id)
+}
+
+func (u *Users) ConfirmEmailChange(request *model.UserEmailConfirmRequest) error {
+	fieldValidator := validation.New()
+	fieldValidator.Token(request.Token)
+	if fieldValidator.HasErrors() {
+		return &model.ParameterError{ParameterErrors: fieldValidator.ToParametersMessages()}
+	}
+	action, err := u.actions.GetEmailAction(*request.Token)
+	if err != nil {
+		return err
+	}
+	user, err := u.db.GetUser(action.UserId)
+	if err != nil {
+		return err
+	}
+	if user == nil {
+		return model.NewServiceError("invalid email confirmation link")
+	}
+	existing, err := u.db.GetUserByEmail(*action.Email)
+	if err != nil {
+		return err
+	}
+	if existing != nil {
+		return model.NewServiceError("Email is already registered")
+	}
+	oldEmail := user.Email
+	user.Email = *action.Email
+	err = u.db.UpdateUser(user)
+	if err != nil {
+		return err
+	}
+	err = u.actions.DeleteAction(action.Id)
+	if err != nil {
+		return err
+	}
+	return u.usersMail.SendEmailChanged(oldEmail, user.Email)
 }
 
 func Hash(password string) string {

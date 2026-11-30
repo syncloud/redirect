@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import axios from 'axios'
 import MockAdapter from 'axios-mock-adapter'
 import flushPromises from 'flush-promises'
@@ -52,6 +52,7 @@ test('Show devices', async () => {
         checkUserSession: jest.fn()
       },
       global: {
+        components: { RouterLink: RouterLinkStub },
         stubs: {
           CustomDialog: true
         }
@@ -101,6 +102,7 @@ test('Default external port', async () => {
         checkUserSession: jest.fn()
       },
       global: {
+        components: { RouterLink: RouterLinkStub },
         stubs: {
           CustomDialog: true
         }
@@ -147,6 +149,7 @@ test('Custom external port', async () => {
         checkUserSession: jest.fn()
       },
       global: {
+        components: { RouterLink: RouterLinkStub },
         stubs: {
           CustomDialog: true
         }
@@ -193,6 +196,7 @@ test('Use locall address and web port 0', async () => {
         checkUserSession: jest.fn()
       },
       global: {
+        components: { RouterLink: RouterLinkStub },
         stubs: {
           CustomDialog: true
         }
@@ -238,6 +242,7 @@ test('No IPv6', async () => {
         checkUserSession: jest.fn()
       },
       global: {
+        components: { RouterLink: RouterLinkStub },
         stubs: {
           CustomDialog: true
         }
@@ -292,6 +297,7 @@ test('Delete', async () => {
         checkUserSession: jest.fn()
       },
       global: {
+        components: { RouterLink: RouterLinkStub },
         mocks: {
           $route: { path: '' },
           $router: mockRouter

@@ -553,6 +553,14 @@ func (config *Config) GetActivationTokenTtlSeconds() int64 {
 	return result
 }
 
+func (config *Config) GetEmailTokenTtlSeconds() int64 {
+	result, err := config.parser.GetInt64("cleaner", "email_token_ttl_seconds")
+	if err != nil {
+		log.Fatalln("Cannot read config: ", err)
+	}
+	return result
+}
+
 func (config *Config) mailInboundPort(key string, port int) int {
 	if value, err := config.parser.GetInt64("mail_inbound", key); err == nil {
 		return int(value)

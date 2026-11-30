@@ -22,6 +22,11 @@ const routes = [
     component: () => import('../views/Activate.vue')
   },
   {
+    path: '/confirm-email',
+    name: 'ConfirmEmail',
+    component: () => import('../views/ConfirmEmail.vue')
+  },
+  {
     path: '/forgot',
     name: 'Forgot',
     component: () => import('../views/PasswordForgot.vue')

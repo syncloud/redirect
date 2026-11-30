@@ -74,6 +74,22 @@ func (w WwwUsersStub) ChangePassword(_ *model.User, _ *model.UserPasswordChangeR
 	panic("implement me")
 }
 
+func (w WwwUsersStub) RequestEmailChange(_ *model.User, _ *model.UserEmailChangeRequest) error {
+	panic("implement me")
+}
+
+func (w WwwUsersStub) GetEmail(_ *model.User) (*model.UserEmailResponse, error) {
+	panic("implement me")
+}
+
+func (w WwwUsersStub) CancelEmailChange(_ *model.User) error {
+	panic("implement me")
+}
+
+func (w WwwUsersStub) ConfirmEmailChange(_ *model.UserEmailConfirmRequest) error {
+	panic("implement me")
+}
+
 func (w WwwUsersStub) Save(_ *model.User) error {
 	panic("implement me")
 }

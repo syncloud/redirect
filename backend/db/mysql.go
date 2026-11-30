@@ -511,11 +511,12 @@ func (m *MySql) GetAction(userId int64, actionTypeId uint64) (*model.Action, err
 			"user_id, "+
 			"token, "+
 			"timestamp, "+
-			"created_at "+
+			"created_at, "+
+			"email "+
 			"FROM action "+
 			"WHERE user_id = ? and action_type_id = ?", userId, actionTypeId)
 	action := &model.Action{}
-	err := row.Scan(&action.Id, &action.ActionTypeId, &action.UserId, &action.Token, &action.Timestamp, &action.CreatedAt)
+	err := row.Scan(&action.Id, &action.ActionTypeId, &action.UserId, &action.Token, &action.Timestamp, &action.CreatedAt, &action.Email)
 	switch {
 	case err == sql.ErrNoRows:
 		return nil, nil
@@ -536,11 +537,12 @@ func (m *MySql) GetActionByToken(token string, actionTypeId uint64) (*model.Acti
 			"user_id, "+
 			"token, "+
 			"timestamp, "+
-			"created_at "+
+			"created_at, "+
+			"email "+
 			"FROM action "+
 			"WHERE token = ? and action_type_id = ?", token, actionTypeId)
 	action := &model.Action{}
-	err := row.Scan(&action.Id, &action.ActionTypeId, &action.UserId, &action.Token, &action.Timestamp, &action.CreatedAt)
+	err := row.Scan(&action.Id, &action.ActionTypeId, &action.UserId, &action.Token, &action.Timestamp, &action.CreatedAt, &action.Email)
 	switch {
 	case err == sql.ErrNoRows:
 		return nil, nil
@@ -562,8 +564,9 @@ func (m *MySql) InsertAction(action *model.Action) error {
 			"timestamp, " +
 			"created_at, " +
 			"sent_at, " +
-			"attempts" +
-			") values (?,?,?,?,?,?,?)")
+			"attempts, " +
+			"email" +
+			") values (?,?,?,?,?,?,?,?)")
 	if err != nil {
 		log.Println("unable to insert action (prepare): ", err)
 		return err
@@ -577,6 +580,7 @@ func (m *MySql) InsertAction(action *model.Action) error {
 		action.CreatedAt,
 		action.SentAt,
 		action.Attempts,
+		action.Email,
 	)
 	if err != nil {
 		log.Println("unable to insert action (exec): ", err)
@@ -594,6 +598,7 @@ func (m *MySql) UpdateAction(action *model.Action) error {
 			"token = ?, " +
 			"timestamp = ?, " +
 			"created_at = ?, " +
+			"email = ?, " +
 			"sent_at = NULL, " +
 			"attempts = 0 " +
 			"WHERE id = ?")
@@ -608,6 +613,7 @@ func (m *MySql) UpdateAction(action *model.Action) error {
 		action.Token,
 		action.Timestamp,
 		action.CreatedAt,
+		action.Email,
 		action.Id,
 	)
 	if err != nil {

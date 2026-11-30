@@ -25,6 +25,7 @@ test('Notifications disable', async () => {
     return [200, { success: true }]
   })
 
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
 
   const wrapper = mount(Account,
@@ -91,6 +92,7 @@ test('Notifications subscribe', async () => {
     return [200, { success: true }]
   })
 
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
 
   const wrapper = mount(Account,
@@ -160,6 +162,7 @@ test('Delete', async () => {
   mock.onPost('/api/logout').reply(function (_) {
     return [200, { success: true }]
   })
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
 
   const wrapper = mount(Account,
@@ -231,6 +234,7 @@ test('Crypto Subscribe', async () => {
   mock.onPost('/api/logout').reply(function (_) {
     return [200, { success: true }]
   })
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
 
   const wrapper = mount(Account,
@@ -287,6 +291,7 @@ function mountSubscribed (planData) {
       subscription_id: 'I-SUB'
     }
   })
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(200, { data: Object.assign({ client_id: '2' }, planData) })
   return { mock }
 }
@@ -378,6 +383,7 @@ function mountUnsubscribed () {
       update_token: '0a'
     }
   })
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
   return { mock }
 }
@@ -444,6 +450,7 @@ test('Stripe Checkout', async () => {
     return [200, { data: { url: 'https://checkout.stripe.test/session' } }]
   })
 
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
 
   const originalLocation = window.location
@@ -496,6 +503,7 @@ test('Change password', async () => {
 
   const mock = new MockAdapter(axios)
   mock.onGet('/api/user').reply(200, { data: { active: true, email: 'test@example.com', notification_enabled: true } })
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
   mock.onPost('/api/user/password').reply(function (config) {
     request = JSON.parse(config.data)
@@ -538,6 +546,7 @@ test('Change password', async () => {
 test('Change password shows the wrong password error', async () => {
   const mock = new MockAdapter(axios)
   mock.onGet('/api/user').reply(200, { data: { active: true, email: 'test@example.com', notification_enabled: true } })
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
   mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
   mock.onPost('/api/user/password').reply(400, {
     success: false,
@@ -574,5 +583,109 @@ test('Change password shows the wrong password error', async () => {
 
   expect(wrapper.find('[data-testid="password-error"]').text()).toBe('Wrong password')
   expect(wrapper.find('[data-testid="password-changed"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+function mountAccount () {
+  return mount(Account, {
+    attachTo: document.body,
+    global: {
+      components: { RouterLink: RouterLinkStub },
+      stubs: {
+        CustomDialog: true,
+        'el-col': ElCol,
+        'el-row': ElRow,
+        'el-radio-button': ElRadioButton,
+        'el-radio-group': ElRadioGroup,
+        'el-button': ElButton,
+        'el-image': ElImage,
+        'el-input': ElInput,
+        'el-icon': ElIcon,
+        'el-switch': ElSwitch,
+        'el-card': ElCard,
+        'el-tag': ElTag
+      }
+    }
+  })
+}
+
+test('Change email shows the pending change', async () => {
+  let request
+  let pending = null
+
+  const mock = new MockAdapter(axios)
+  mock.onGet('/api/user').reply(200, { data: { active: true, email: 'test@example.com', notification_enabled: true } })
+  mock.onGet('/api/user/email').reply(function (_) {
+    return [200, { data: { email: 'test@example.com', pending_email: pending } }]
+  })
+  mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
+  mock.onPost('/api/user/email').reply(function (config) {
+    request = JSON.parse(config.data)
+    pending = request.email
+    return [200, { success: true, data: 'Confirmation link was sent to the new email' }]
+  })
+
+  const wrapper = mountAccount()
+  await flushPromises()
+
+  expect(wrapper.find('[data-testid="email-pending"]').exists()).toBe(false)
+
+  await wrapper.find('[data-testid="email-new"]').setValue('new@example.com')
+  await wrapper.find('[data-testid="email-password"]').setValue('password1')
+  await wrapper.find('[data-testid="email-submit"]').trigger('click')
+  await flushPromises()
+
+  expect(request).toEqual({ current_password: 'password1', email: 'new@example.com' })
+  expect(wrapper.find('[data-testid="email-pending"]').text()).toContain('new@example.com')
+  expect(wrapper.find('[data-testid="email-new"]').element.value).toBe('')
+  wrapper.unmount()
+})
+
+test('Change email shows the error', async () => {
+  const mock = new MockAdapter(axios)
+  mock.onGet('/api/user').reply(200, { data: { active: true, email: 'test@example.com', notification_enabled: true } })
+  mock.onGet('/api/user/email').reply(200, { data: { email: 'test@example.com', pending_email: null } })
+  mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
+  mock.onPost('/api/user/email').reply(400, {
+    success: false,
+    message: "There's an error in parameters",
+    parameters_messages: [{ parameter: 'email', messages: ['Email is already registered'] }]
+  })
+
+  const wrapper = mountAccount()
+  await flushPromises()
+
+  await wrapper.find('[data-testid="email-new"]').setValue('taken@example.com')
+  await wrapper.find('[data-testid="email-password"]').setValue('password1')
+  await wrapper.find('[data-testid="email-submit"]').trigger('click')
+  await flushPromises()
+
+  expect(wrapper.find('[data-testid="email-error"]').text()).toBe('Email is already registered')
+  expect(wrapper.find('[data-testid="email-pending"]').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+test('Change email can be cancelled', async () => {
+  let pending = 'new@example.com'
+
+  const mock = new MockAdapter(axios)
+  mock.onGet('/api/user').reply(200, { data: { active: true, email: 'test@example.com', notification_enabled: true } })
+  mock.onGet('/api/user/email').reply(function (_) {
+    return [200, { data: { email: 'test@example.com', pending_email: pending } }]
+  })
+  mock.onGet('/api/plan').reply(200, { data: { plan_id: '1', client_id: '2' } })
+  mock.onDelete('/api/user/email').reply(function (_) {
+    pending = null
+    return [200, { success: true, data: 'Email change was cancelled' }]
+  })
+
+  const wrapper = mountAccount()
+  await flushPromises()
+
+  expect(wrapper.find('[data-testid="email-pending"]').exists()).toBe(true)
+  await wrapper.find('[data-testid="email-cancel"]').trigger('click')
+  await flushPromises()
+
+  expect(wrapper.find('[data-testid="email-pending"]').exists()).toBe(false)
   wrapper.unmount()
 })

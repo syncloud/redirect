@@ -143,6 +143,7 @@ func NewContainer(configPath string, secretPath string, mailPath string) (contai
 			systemClock,
 			time.Duration(config.GetPasswordTokenTtlSeconds())*time.Second,
 			time.Duration(config.GetActivationTokenTtlSeconds())*time.Second,
+			time.Duration(config.GetEmailTokenTtlSeconds())*time.Second,
 		)
 	})
 	if err != nil {
@@ -695,6 +696,8 @@ func NewContainer(configPath string, secretPath string, mailPath string) (contai
 			time.Duration(config.GetPasswordTokenTtlSeconds())*time.Second,
 			service.ActionActivate,
 			time.Duration(config.GetActivationTokenTtlSeconds())*time.Second,
+			service.ActionEmail,
+			time.Duration(config.GetEmailTokenTtlSeconds())*time.Second,
 			config.UserCleanerEnabled(),
 			logger,
 		)

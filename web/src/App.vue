@@ -13,13 +13,15 @@ const bareRoutes = [
   '/forgot',
   '/reset',
   '/check-email',
-  '/activate'
+  '/activate',
+  '/confirm-email'
 ]
 
 const publicRoutes = [
   '/shop',
   '/register',
   '/activate',
+  '/confirm-email',
   '/forgot',
   '/reset',
   '/error',

@@ -81,6 +81,15 @@ function extractResetUrl (body) {
   return match ? match[1] : null
 }
 
+function extractConfirmEmailUrl (body) {
+  const match = body.match(/confirm it: (https:\/\/.*)\r/)
+  return match ? match[1] : null
+}
+
+async function waitForConfirmEmailUrl () {
+  return await waitForMessage(extractConfirmEmailUrl)
+}
+
 async function waitForActivateUrl () {
   return await waitForMessage(extractActivateUrl)
 }
@@ -92,6 +101,7 @@ async function waitForResetUrl () {
 export {
   clearEmails,
   waitForActivateUrl,
+  waitForConfirmEmailUrl,
   waitForResetUrl,
   waitForEmailTo
 }

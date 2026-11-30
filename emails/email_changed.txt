@@ -1,0 +1,8 @@
+Subject: Your Syncloud email was changed
+Hello,
+
+The email of your Syncloud account was just changed to {email}. This address will no longer receive messages about the account.
+
+If you did not do this, contact support@syncloud.it.
+
+Thank you for choosing Syncloud

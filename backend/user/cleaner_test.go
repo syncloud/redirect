@@ -159,7 +159,7 @@ func (r *RemoverStub) DeleteAllDomains(userId int64) error {
 }
 
 func newTestCleaner(database Database, state State, mail Mail, remover Remover, checker SubscriptionChecker) *Cleaner {
-	return NewCleaner(database, state, mail, remover, checker, service.ActionPassword, time.Hour, service.ActionActivate, 24*time.Hour, true, log.Default())
+	return NewCleaner(database, state, mail, remover, checker, service.ActionPassword, time.Hour, service.ActionActivate, 24*time.Hour, service.ActionEmail, 24*time.Hour, true, log.Default())
 }
 
 func TestCleaner_Purge_ExpiredPasswordActions(t *testing.T) {
@@ -174,6 +174,20 @@ func TestCleaner_Purge_ExpiredPasswordActions(t *testing.T) {
 
 	assert.NoError(t, err)
 	assert.Equal(t, []*model.Action{fresh, activation}, database.actions)
+}
+
+func TestCleaner_Purge_ExpiredEmailActions(t *testing.T) {
+	now := time.Now()
+	expired := &model.Action{Id: 1, ActionTypeId: service.ActionEmail, CreatedAt: now.Add(-25 * time.Hour)}
+	fresh := &model.Action{Id: 2, ActionTypeId: service.ActionEmail, CreatedAt: now.Add(-time.Hour)}
+	password := &model.Action{Id: 3, ActionTypeId: service.ActionPassword, CreatedAt: now.Add(-25 * time.Hour)}
+	database := &DatabaseStub{actions: []*model.Action{expired, fresh, password}}
+
+	cleaner := newTestCleaner(database, &StateStub{}, &MailStub{}, &RemoverStub{}, &CheckerStub{})
+	err := cleaner.PurgeExpiredEmailActions(now)
+
+	assert.NoError(t, err)
+	assert.Equal(t, []*model.Action{fresh, password}, database.actions)
 }
 
 func TestCleaner_PurgeExpiredActivations_RemovesSilently(t *testing.T) {

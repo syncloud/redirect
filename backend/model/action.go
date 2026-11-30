@@ -11,6 +11,7 @@ type Action struct {
 	CreatedAt    time.Time
 	SentAt       *time.Time
 	Attempts     int
+	Email        *string
 }
 
 type PendingActivation struct {

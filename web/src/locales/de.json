@@ -48,6 +48,11 @@
     "newPassword": "Neues Passwort",
     "changePassword": "Passwort ändern",
     "passwordChanged": "Passwort geändert",
+    "emailTitle": "E-Mail",
+    "emailPending": "Bestätigungslink an {email} gesendet. Öffnen Sie ihn, um die Änderung abzuschließen.",
+    "emailCancel": "Abbrechen",
+    "newEmail": "Neue E-Mail",
+    "changeEmail": "E-Mail ändern",
     "dangerZone": "Gefahrenzone",
     "deleteThisAccount": "Dieses Konto löschen",
     "deleteDescription": "Löschen Sie Ihr Konto, alle Domains und persönlichen Daten.",
@@ -80,6 +85,11 @@
     "message": "Wir haben Ihnen einen Link zur Bestätigung Ihrer Adresse gesendet. Öffnen Sie ihn, um die Erstellung Ihres Kontos abzuschließen.",
     "noteBefore": "Nichts angekommen? Prüfen Sie Ihren Spam-Ordner oder",
     "noteLink": "versuchen Sie erneut, sich zu registrieren"
+  },
+  "confirmEmail": {
+    "title": "E-Mail-Änderung",
+    "account": "Zum Konto",
+    "unknownToken": "Unbekanntes Token"
   },
   "devices": {
     "title": "Geräte",
