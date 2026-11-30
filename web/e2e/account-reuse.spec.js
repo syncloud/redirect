@@ -1,7 +1,7 @@
-import { test, expect } from './fixtures'
+import { test, expect, shoot } from './fixtures'
 import { uniqueEmail, registerUser, activateLatestUser, loginUser } from './helpers/user'
 
-test('deleting an account does not leave a session that opens a new account with the same email', async ({ page }) => {
+test('deleting an account does not leave a session that opens a new account with the same email', async ({ page }, testInfo) => {
   const email = uniqueEmail('reuse')
   const password = 'password123'
 
@@ -12,6 +12,8 @@ test('deleting an account does not leave a session that opens a new account with
   await page.goto('/account')
   await expect(page.getByTestId('account-title')).toBeVisible()
   await page.getByTestId('account-delete').click()
+  await expect(page.getByTestId('dialog-confirm')).toBeVisible()
+  await shoot(page, testInfo, 'account-delete-dialog')
   await page.getByTestId('dialog-confirm').click()
   await expect(page.getByTestId('login-form')).toBeVisible()
 
