@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect, shoot } from './fixtures'
 import { registerActivateAndLogin } from './helpers/user'
 
 test('mobile user moves between login and register without a menu', async ({ page }) => {
@@ -22,7 +22,7 @@ test('auth pages show no site navigation', async ({ page }) => {
   await expect(page.getByTestId('menu-burger')).toHaveCount(0)
 })
 
-test('auth pages have no theme toggle, the app does', async ({ page }) => {
+test('auth pages have no theme toggle, the app does', async ({ page }, testInfo) => {
   await page.goto('/login')
   await expect(page.getByTestId('login-heading')).toBeVisible()
   await expect(page.getByTestId('theme-toggle')).toHaveCount(0)
@@ -35,6 +35,7 @@ test('auth pages have no theme toggle, the app does', async ({ page }) => {
   await toggle.click()
   const after = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))
   expect(after).not.toBe(before)
+  await shoot(page, testInfo, 'theme-toggled')
 
   await page.reload()
   const persisted = await page.evaluate(() => document.documentElement.getAttribute('data-theme'))

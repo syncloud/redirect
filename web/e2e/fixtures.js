@@ -41,7 +41,7 @@ function shotDir (testInfo) {
 async function shoot (page, testInfo, name) {
   const dir = shotDir(testInfo)
   fs.mkdirSync(dir, { recursive: true })
-  await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true })
+  await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true, animations: 'disabled' })
 }
 
 test.afterEach(async ({ page }, testInfo) => {

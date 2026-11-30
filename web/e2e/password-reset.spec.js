@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect, shoot } from './fixtures'
 import { waitForResetUrl } from './helpers/mailhog'
 import { registerActivateAndLogin } from './helpers/user'
 
@@ -9,7 +9,7 @@ async function fillStable (locator, value) {
   }).toPass()
 }
 
-test('user can reset password and log in with the new password', async ({ page }) => {
+test('user can reset password and log in with the new password', async ({ page }, testInfo) => {
   const originalPassword = 'password123'
   const { email } = await registerActivateAndLogin(page, 'reset', originalPassword)
 
@@ -22,6 +22,7 @@ test('user can reset password and log in with the new password', async ({ page }
 
   await page.getByTestId('login-forgot').click()
   await expect(page.getByTestId('forgot-form')).toBeVisible()
+  await shoot(page, testInfo, 'forgot')
   await fillStable(page.getByTestId('forgot-email'), email)
   await page.getByTestId('forgot-send').click()
   await expect(page.getByTestId('check-email-complete')).toBeVisible()
@@ -31,6 +32,7 @@ test('user can reset password and log in with the new password', async ({ page }
 
   await page.goto(resetUrl)
   await expect(page.getByTestId('reset-form')).toBeVisible()
+  await shoot(page, testInfo, 'reset')
   await fillStable(page.getByTestId('reset-password'), newPassword)
   await page.getByTestId('reset-submit').click()
   await expect(page).toHaveURL(/\/login$/)

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect, shoot } from './fixtures'
 import { registerActivateAndLogin } from './helpers/user'
 
 async function goToAccount (page) {
@@ -10,13 +10,14 @@ async function goToAccount (page) {
   await expect(page.getByTestId('account-title')).toBeVisible()
 }
 
-test('the price change notice shows before the change date and not after', async ({ page }) => {
+test('the price change notice shows before the change date and not after', async ({ page }, testInfo) => {
   await page.clock.setFixedTime(new Date('2026-10-01T10:00:00Z'))
   await registerActivateAndLogin(page, 'price-change')
 
   await goToAccount(page)
   await expect(page.getByTestId('price-change-notice')).toBeVisible()
   await expect(page.getByTestId('price-change-notice')).toContainText('£70 / year')
+  await shoot(page, testInfo, 'price-change-notice')
 
   await page.clock.setFixedTime(new Date('2026-10-20T10:00:00Z'))
   await page.reload()
