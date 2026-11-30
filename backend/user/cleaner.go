@@ -52,6 +52,8 @@ type Cleaner struct {
 	passwordTokenTtl       time.Duration
 	activationActionTypeId uint64
 	activationTokenTtl     time.Duration
+	emailActionTypeId      uint64
+	emailTokenTtl          time.Duration
 	enabled                bool
 	logger                 *zap.Logger
 }
@@ -66,6 +68,8 @@ func NewCleaner(
 	passwordTokenTtl time.Duration,
 	activationActionTypeId uint64,
 	activationTokenTtl time.Duration,
+	emailActionTypeId uint64,
+	emailTokenTtl time.Duration,
 	enabled bool,
 	logger *zap.Logger) *Cleaner {
 	return &Cleaner{
@@ -78,6 +82,8 @@ func NewCleaner(
 		passwordTokenTtl:       passwordTokenTtl,
 		activationActionTypeId: activationActionTypeId,
 		activationTokenTtl:     activationTokenTtl,
+		emailActionTypeId:      emailActionTypeId,
+		emailTokenTtl:          emailTokenTtl,
 		enabled:                enabled,
 		logger:                 logger,
 	}
@@ -95,6 +101,10 @@ func (c *Cleaner) Start() error {
 			err := c.PurgeExpiredPasswordActions(now)
 			if err != nil {
 				c.logger.Error("unable to purge expired password actions", zap.Error(err))
+			}
+			err = c.PurgeExpiredEmailActions(now)
+			if err != nil {
+				c.logger.Error("unable to purge expired email actions", zap.Error(err))
 			}
 			err = c.PurgeExpiredActivations(now)
 			if err != nil {
@@ -117,6 +127,17 @@ func (c *Cleaner) PurgeExpiredPasswordActions(now time.Time) error {
 	}
 	if deleted > 0 {
 		c.logger.Info("purged expired password actions", zap.Int64("count", deleted))
+	}
+	return nil
+}
+
+func (c *Cleaner) PurgeExpiredEmailActions(now time.Time) error {
+	deleted, err := c.database.DeleteActionsCreatedBefore(c.emailActionTypeId, now.Add(-c.emailTokenTtl))
+	if err != nil {
+		return err
+	}
+	if deleted > 0 {
+		c.logger.Info("purged expired email actions", zap.Int64("count", deleted))
 	}
 	return nil
 }

@@ -9,6 +9,7 @@ import (
 const (
 	ActionActivate = 1
 	ActionPassword = 2
+	ActionEmail    = 3
 )
 
 type ActionsDb interface {
@@ -29,10 +30,11 @@ type Actions struct {
 	clock              ActionsClock
 	passwordTokenTtl   time.Duration
 	activationTokenTtl time.Duration
+	emailTokenTtl      time.Duration
 }
 
-func NewActions(db ActionsDb, clock ActionsClock, passwordTokenTtl time.Duration, activationTokenTtl time.Duration) *Actions {
-	return &Actions{db: db, clock: clock, passwordTokenTtl: passwordTokenTtl, activationTokenTtl: activationTokenTtl}
+func NewActions(db ActionsDb, clock ActionsClock, passwordTokenTtl time.Duration, activationTokenTtl time.Duration, emailTokenTtl time.Duration) *Actions {
+	return &Actions{db: db, clock: clock, passwordTokenTtl: passwordTokenTtl, activationTokenTtl: activationTokenTtl, emailTokenTtl: emailTokenTtl}
 }
 
 func (a *Actions) GetActivateAction(token string) (*model.Action, error) {
@@ -78,8 +80,52 @@ func (a *Actions) GetPasswordAction(token string) (*model.Action, error) {
 	return action, err
 }
 
+func (a *Actions) GetEmailAction(token string) (*model.Action, error) {
+	action, err := a.db.GetActionByToken(token, ActionEmail)
+	if err != nil {
+		return nil, err
+	}
+	if action == nil || action.Email == nil {
+		return nil, model.NewServiceError("invalid email confirmation link")
+	}
+	if a.isEmailExpired(action) {
+		return nil, model.NewServiceError("email confirmation link has expired, please request the change again")
+	}
+	return action, nil
+}
+
+func (a *Actions) GetPendingEmailAction(userId int64) (*model.Action, error) {
+	action, err := a.db.GetAction(userId, ActionEmail)
+	if err != nil {
+		return nil, err
+	}
+	if action == nil || action.Email == nil || a.isEmailExpired(action) {
+		return nil, nil
+	}
+	return action, nil
+}
+
+func (a *Actions) isEmailExpired(action *model.Action) bool {
+	return a.clock.Now().Sub(action.CreatedAt) > a.emailTokenTtl
+}
+
+func (a *Actions) UpsertEmailAction(userId int64, email string) (*model.Action, error) {
+	return a.upsertAction(userId, ActionEmail, &email)
+}
+
+func (a *Actions) DeleteEmailAction(userId int64) error {
+	action, err := a.db.GetAction(userId, ActionEmail)
+	if err != nil {
+		return err
+	}
+	if action == nil {
+		return nil
+	}
+	return a.db.DeleteAction(action.Id)
+}
+
 func (a *Actions) UpsertActivateAction(userId int64) (*model.Action, error) {
-	return a.upsertAction(userId, ActionActivate)
+	return a.upsertAction(userId, ActionActivate, nil)
 }
 
 func (a *Actions) DeleteActions(userId int64) error {
@@ -91,10 +137,10 @@ func (a *Actions) DeleteAction(actionId uint64) error {
 }
 
 func (a *Actions) UpsertPasswordAction(userId int64) (*model.Action, error) {
-	return a.upsertAction(userId, ActionPassword)
+	return a.upsertAction(userId, ActionPassword, nil)
 }
 
-func (a *Actions) upsertAction(userId int64, actionTypeId uint64) (*model.Action, error) {
+func (a *Actions) upsertAction(userId int64, actionTypeId uint64, email *string) (*model.Action, error) {
 	token := utils.Uuid()
 	now := a.clock.Now()
 	action, err := a.db.GetAction(userId, actionTypeId)
@@ -105,13 +151,14 @@ func (a *Actions) upsertAction(userId int64, actionTypeId uint64) (*model.Action
 		action.Token = token
 		action.Timestamp = now
 		action.CreatedAt = now
+		action.Email = email
 		err = a.db.UpdateAction(action)
 		if err != nil {
 			return nil, err
 		}
 	} else {
 		action = &model.Action{
-			ActionTypeId: actionTypeId, UserId: userId, Token: token, Timestamp: now, CreatedAt: now,
+			ActionTypeId: actionTypeId, UserId: userId, Token: token, Timestamp: now, CreatedAt: now, Email: email,
 		}
 		err = a.db.InsertAction(action)
 		if err != nil {

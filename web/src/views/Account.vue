@@ -280,6 +280,44 @@
           <el-card class="account-card" shadow="never">
             <template #header>
               <div class="card-header">
+                <span>{{ $t('account.emailTitle') }}</span>
+              </div>
+            </template>
+            <div class="password-form">
+              <div v-if="pendingEmail" class="email-pending" data-testid="email-pending">
+                <span>{{ $t('account.emailPending', { email: pendingEmail }) }}</span>
+                <el-button :icon="Close" @click="cancelEmailChange" data-testid="email-cancel">{{ $t('account.emailCancel') }}</el-button>
+              </div>
+              <el-input
+                v-model="newEmail"
+                :placeholder="$t('account.newEmail')"
+                data-testid="email-new"
+              />
+              <el-input
+                v-model="emailPassword"
+                type="password"
+                show-password
+                :placeholder="$t('account.currentPassword')"
+                data-testid="email-password"
+              />
+              <div v-if="emailError !== ''" class="switch-error" data-testid="email-error">{{ emailError }}</div>
+              <div class="card-actions">
+                <el-button
+                  type="primary"
+                  :icon="Check"
+                  :disabled="newEmail === '' || emailPassword === ''"
+                  @click="changeEmail"
+                  data-testid="email-submit"
+                >{{ $t('account.changeEmail') }}</el-button>
+              </div>
+            </div>
+          </el-card>
+        </el-col>
+
+        <el-col :xs="24" :md="12">
+          <el-card class="account-card" shadow="never">
+            <template #header>
+              <div class="card-header">
                 <span>{{ $t('account.password') }}</span>
               </div>
             </template>
@@ -416,6 +454,10 @@ export default {
       newPassword: '',
       passwordError: '',
       passwordChanged: false,
+      newEmail: '',
+      emailPassword: '',
+      emailError: '',
+      pendingEmail: null,
       subscriptionId: String,
       subscriptionType: undefined,
       subscriptionPeriod: '',
@@ -540,6 +582,42 @@ export default {
           this.subscriptionType = response.data.data.subscription_type
           this.userLoaded = true
           this.loadPlan(this.subscriptionId)
+        })
+        .catch(this.onError)
+      this.loadEmail()
+    },
+    loadEmail: function () {
+      axios.get('/api/user/email')
+        .then(response => {
+          this.pendingEmail = response.data.data.pending_email
+        })
+        .catch(this.onError)
+    },
+    changeEmail: function () {
+      this.emailError = ''
+      axios.post('/api/user/email', { current_password: this.emailPassword, email: this.newEmail })
+        .then(_ => {
+          this.newEmail = ''
+          this.emailPassword = ''
+          this.loadEmail()
+        })
+        .catch(err => {
+          if (err.response !== undefined && err.response.status === 400) {
+            const data = err.response.data
+            if (data.parameters_messages) {
+              this.emailError = data.parameters_messages.flatMap(pm => pm.messages).join('\n')
+            } else {
+              this.emailError = data.message
+            }
+            return
+          }
+          this.onError(err)
+        })
+    },
+    cancelEmailChange: function () {
+      axios.delete('/api/user/email')
+        .then(_ => {
+          this.loadEmail()
         })
         .catch(this.onError)
     },
@@ -810,6 +888,13 @@ export default {
 .password-form {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+}
+
+.email-pending {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
 }
 

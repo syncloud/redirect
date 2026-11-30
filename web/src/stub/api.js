@@ -393,6 +393,20 @@ export function mock () {
         state = {}
         return new Response(200, {}, {})
       })
+      this.get('/api/user/email', function (_schema, _request) {
+        return new Response(200, {}, { data: { email: state.user.data.email, pending_email: state.pendingEmail || null } })
+      })
+      this.post('/api/user/email', function (_schema, request) {
+        state.pendingEmail = JSON.parse(request.requestBody).email
+        return new Response(200, {}, { data: 'Confirmation link was sent to the new email' })
+      })
+      this.delete('/api/user/email', function (_schema, _request) {
+        state.pendingEmail = null
+        return new Response(200, {}, { data: 'Email change was cancelled' })
+      })
+      this.post('/api/user/email/confirm', function (_schema, _request) {
+        return new Response(200, {}, { data: 'Email was changed' })
+      })
       this.post('/api/user/activate', function (_schema, request) {
         const attrs = JSON.parse(request.requestBody)
         if (attrs.token === '1') {

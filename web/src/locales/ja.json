@@ -48,6 +48,11 @@
     "newPassword": "新しいパスワード",
     "changePassword": "パスワードを変更",
     "passwordChanged": "パスワードを変更しました",
+    "emailTitle": "メールアドレス",
+    "emailPending": "確認リンクを {email} に送信しました。リンクを開いて変更を完了してください。",
+    "emailCancel": "キャンセル",
+    "newEmail": "新しいメールアドレス",
+    "changeEmail": "メールアドレスを変更",
     "dangerZone": "危険な操作",
     "deleteThisAccount": "このアカウントを削除する",
     "deleteDescription": "アカウント、すべてのドメイン、個人データを削除します。",
@@ -80,6 +85,11 @@
     "message": "アドレスを確認するためのリンクをお送りしました。開いてアカウントの作成を完了してください。",
     "noteBefore": "何も届きませんか?迷惑メールフォルダを確認するか、",
     "noteLink": "もう一度登録してみてください"
+  },
+  "confirmEmail": {
+    "title": "メールアドレスの変更",
+    "account": "アカウントへ",
+    "unknownToken": "不明なトークン"
   },
   "devices": {
     "title": "デバイス",

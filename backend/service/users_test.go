@@ -13,13 +13,17 @@ type UsersDbStub struct {
 	user          *model.User
 	action        *model.Action
 	deletedUserId int64
+	emailOwners   map[string]*model.User
 }
 
 func (db *UsersDbStub) GetUserByUpdateToken(updateToken string) (*model.User, error) {
 	panic("implement me")
 }
 
-func (db *UsersDbStub) GetUserByEmail(_ string) (*model.User, error) {
+func (db *UsersDbStub) GetUserByEmail(email string) (*model.User, error) {
+	if db.emailOwners != nil {
+		return db.emailOwners[email], nil
+	}
 	return db.user, nil
 
 }
@@ -59,6 +63,26 @@ func (db *UsersDbStub) DeleteUser(userId int64) error {
 type UsersActionsStub struct {
 	action            *model.Action
 	activationExpired bool
+	emailAction       *model.Action
+	emailActionErr    error
+}
+
+func (a *UsersActionsStub) GetEmailAction(_ string) (*model.Action, error) {
+	return a.emailAction, a.emailActionErr
+}
+
+func (a *UsersActionsStub) GetPendingEmailAction(_ int64) (*model.Action, error) {
+	return a.emailAction, nil
+}
+
+func (a *UsersActionsStub) UpsertEmailAction(userId int64, email string) (*model.Action, error) {
+	a.emailAction = &model.Action{Id: 2, ActionTypeId: ActionEmail, UserId: userId, Token: "email-token", Email: &email}
+	return a.emailAction, nil
+}
+
+func (a *UsersActionsStub) DeleteEmailAction(_ int64) error {
+	a.emailAction = nil
+	return nil
 }
 
 func (a *UsersActionsStub) IsActivationExpired(_ int64) (bool, error) {
@@ -86,6 +110,10 @@ func (a *UsersActionsStub) GetPasswordAction(token string) (*model.Action, error
 }
 
 func (a *UsersActionsStub) DeleteAction(actionId uint64) error {
+	if a.emailAction != nil && a.emailAction.Id == actionId {
+		a.emailAction = nil
+		return nil
+	}
 	a.action = nil
 	return nil
 }
@@ -96,8 +124,21 @@ func (a *UsersActionsStub) UpsertPasswordAction(userId int64) (*model.Action, er
 }
 
 type UsersMailStub struct {
-	sentEmail *string
-	sentToken *string
+	sentEmail    *string
+	sentToken    *string
+	changedEmail *string
+}
+
+func (a *UsersMailStub) SendEmailChangeConfirm(to string, token string) error {
+	a.sentEmail = &to
+	a.sentToken = &token
+	return nil
+}
+
+func (a *UsersMailStub) SendEmailChanged(to string, email string) error {
+	a.sentEmail = &to
+	a.changedEmail = &email
+	return nil
 }
 
 func (a *UsersMailStub) SendPlanUnSubscribed(to string) error {
@@ -483,6 +524,172 @@ func TestChangePassword_NewTooShort(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, "password", (*paramError.ParameterErrors)[0].Parameter)
 	assert.Nil(t, db.user)
+}
+
+func TestRequestEmailChange_Success(t *testing.T) {
+	db := &UsersDbStub{emailOwners: map[string]*model.User{}}
+	actions := &UsersActionsStub{}
+	mail := &UsersMailStub{}
+	users := &Users{db, false, actions, mail, &SubscriptionsStub{}}
+	user := &model.User{Id: 1, Email: "old@example.com", PasswordHash: Hash("password1"), Active: true}
+	current := "password1"
+	email := "New@Example.com"
+
+	err := users.RequestEmailChange(user, &model.UserEmailChangeRequest{CurrentPassword: &current, Email: &email})
+
+	assert.NoError(t, err)
+	assert.Equal(t, "new@example.com", *actions.emailAction.Email)
+	assert.Equal(t, "new@example.com", *mail.sentEmail)
+	assert.Equal(t, "email-token", *mail.sentToken)
+	assert.Equal(t, "old@example.com", user.Email)
+	assert.Nil(t, db.user)
+}
+
+func TestRequestEmailChange_WrongPassword(t *testing.T) {
+	db := &UsersDbStub{emailOwners: map[string]*model.User{}}
+	actions := &UsersActionsStub{}
+	mail := &UsersMailStub{}
+	users := &Users{db, false, actions, mail, &SubscriptionsStub{}}
+	user := &model.User{Id: 1, Email: "old@example.com", PasswordHash: Hash("password1"), Active: true}
+	current := "wrong"
+	email := "new@example.com"
+
+	err := users.RequestEmailChange(user, &model.UserEmailChangeRequest{CurrentPassword: &current, Email: &email})
+
+	paramError, ok := err.(*model.ParameterError)
+	assert.True(t, ok)
+	assert.Equal(t, "current_password", (*paramError.ParameterErrors)[0].Parameter)
+	assert.Nil(t, actions.emailAction)
+	assert.Nil(t, mail.sentEmail)
+}
+
+func TestRequestEmailChange_SameEmail(t *testing.T) {
+	db := &UsersDbStub{emailOwners: map[string]*model.User{}}
+	actions := &UsersActionsStub{}
+	users := &Users{db, false, actions, &UsersMailStub{}, &SubscriptionsStub{}}
+	user := &model.User{Id: 1, Email: "old@example.com", PasswordHash: Hash("password1"), Active: true}
+	current := "password1"
+	email := "Old@example.com"
+
+	err := users.RequestEmailChange(user, &model.UserEmailChangeRequest{CurrentPassword: &current, Email: &email})
+
+	paramError, ok := err.(*model.ParameterError)
+	assert.True(t, ok)
+	assert.Equal(t, "email", (*paramError.ParameterErrors)[0].Parameter)
+	assert.Nil(t, actions.emailAction)
+}
+
+func TestRequestEmailChange_Taken(t *testing.T) {
+	other := &model.User{Id: 2, Email: "taken@example.com"}
+	db := &UsersDbStub{emailOwners: map[string]*model.User{"taken@example.com": other}}
+	actions := &UsersActionsStub{}
+	mail := &UsersMailStub{}
+	users := &Users{db, false, actions, mail, &SubscriptionsStub{}}
+	user := &model.User{Id: 1, Email: "old@example.com", PasswordHash: Hash("password1"), Active: true}
+	current := "password1"
+	email := "taken@example.com"
+
+	err := users.RequestEmailChange(user, &model.UserEmailChangeRequest{CurrentPassword: &current, Email: &email})
+
+	paramError, ok := err.(*model.ParameterError)
+	assert.True(t, ok)
+	assert.Equal(t, "email", (*paramError.ParameterErrors)[0].Parameter)
+	assert.Nil(t, actions.emailAction)
+	assert.Nil(t, mail.sentEmail)
+}
+
+func TestRequestEmailChange_InvalidEmail(t *testing.T) {
+	db := &UsersDbStub{emailOwners: map[string]*model.User{}}
+	actions := &UsersActionsStub{}
+	users := &Users{db, false, actions, &UsersMailStub{}, &SubscriptionsStub{}}
+	user := &model.User{Id: 1, Email: "old@example.com", PasswordHash: Hash("password1"), Active: true}
+	current := "password1"
+	email := "not-an-email"
+
+	err := users.RequestEmailChange(user, &model.UserEmailChangeRequest{CurrentPassword: &current, Email: &email})
+
+	paramError, ok := err.(*model.ParameterError)
+	assert.True(t, ok)
+	assert.Equal(t, "email", (*paramError.ParameterErrors)[0].Parameter)
+	assert.Nil(t, actions.emailAction)
+}
+
+func TestGetEmail_Pending(t *testing.T) {
+	pending := "new@example.com"
+	actions := &UsersActionsStub{emailAction: &model.Action{Id: 2, Email: &pending}}
+	users := &Users{&UsersDbStub{}, false, actions, &UsersMailStub{}, &SubscriptionsStub{}}
+
+	response, err := users.GetEmail(&model.User{Id: 1, Email: "old@example.com"})
+
+	assert.NoError(t, err)
+	assert.Equal(t, "old@example.com", response.Email)
+	assert.Equal(t, "new@example.com", *response.PendingEmail)
+}
+
+func TestGetEmail_NoPending(t *testing.T) {
+	users := &Users{&UsersDbStub{}, false, &UsersActionsStub{}, &UsersMailStub{}, &SubscriptionsStub{}}
+
+	response, err := users.GetEmail(&model.User{Id: 1, Email: "old@example.com"})
+
+	assert.NoError(t, err)
+	assert.Nil(t, response.PendingEmail)
+}
+
+func TestConfirmEmailChange_Success(t *testing.T) {
+	user := &model.User{Id: 1, Email: "old@example.com", Active: true}
+	pending := "new@example.com"
+	db := &UsersDbStub{user: user, emailOwners: map[string]*model.User{"old@example.com": user}}
+	actions := &UsersActionsStub{emailAction: &model.Action{Id: 2, UserId: 1, Email: &pending}}
+	mail := &UsersMailStub{}
+	users := &Users{db, false, actions, mail, &SubscriptionsStub{}}
+	token := "email-token"
+
+	err := users.ConfirmEmailChange(&model.UserEmailConfirmRequest{Token: &token})
+
+	assert.NoError(t, err)
+	assert.Equal(t, "new@example.com", db.user.Email)
+	assert.Nil(t, actions.emailAction)
+	assert.Equal(t, "old@example.com", *mail.sentEmail)
+	assert.Equal(t, "new@example.com", *mail.changedEmail)
+}
+
+func TestConfirmEmailChange_TakenMeanwhile(t *testing.T) {
+	user := &model.User{Id: 1, Email: "old@example.com", Active: true}
+	pending := "new@example.com"
+	db := &UsersDbStub{user: user, emailOwners: map[string]*model.User{"new@example.com": {Id: 2}}}
+	actions := &UsersActionsStub{emailAction: &model.Action{Id: 2, UserId: 1, Email: &pending}}
+	mail := &UsersMailStub{}
+	users := &Users{db, false, actions, mail, &SubscriptionsStub{}}
+	token := "email-token"
+
+	err := users.ConfirmEmailChange(&model.UserEmailConfirmRequest{Token: &token})
+
+	assert.Error(t, err)
+	assert.Equal(t, "old@example.com", db.user.Email)
+	assert.Nil(t, mail.sentEmail)
+}
+
+func TestConfirmEmailChange_InvalidToken(t *testing.T) {
+	db := &UsersDbStub{}
+	actions := &UsersActionsStub{emailActionErr: model.NewServiceError("invalid email confirmation link")}
+	users := &Users{db, false, actions, &UsersMailStub{}, &SubscriptionsStub{}}
+	token := "bad"
+
+	err := users.ConfirmEmailChange(&model.UserEmailConfirmRequest{Token: &token})
+
+	assert.Error(t, err)
+	assert.Nil(t, db.user)
+}
+
+func TestCancelEmailChange(t *testing.T) {
+	pending := "new@example.com"
+	actions := &UsersActionsStub{emailAction: &model.Action{Id: 2, Email: &pending}}
+	users := &Users{&UsersDbStub{}, false, actions, &UsersMailStub{}, &SubscriptionsStub{}}
+
+	err := users.CancelEmailChange(&model.User{Id: 1})
+
+	assert.NoError(t, err)
+	assert.Nil(t, actions.emailAction)
 }
 
 func TestHashNotEmpty(t *testing.T) {

@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import axios from 'axios'
 import MockAdapter from 'axios-mock-adapter'
 import flushPromises from 'flush-promises'
@@ -17,6 +17,7 @@ test('Request reset', async () => {
     {
       attachTo: document.body,
       global: {
+        components: { RouterLink: RouterLinkStub },
         mocks: {
           $route: { path: '' },
           $router: mockRouter

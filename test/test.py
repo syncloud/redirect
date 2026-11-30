@@ -346,6 +346,95 @@ def test_user_change_password_requires_session(domain):
     assert response.status_code == 401, response.text
 
 
+def test_user_change_email(domain, artifact_dir):
+    email = 'test_user_change_email@syncloud.test'
+    new_email = 'test_user_change_email_new@syncloud.test'
+    password = 'pass123456'
+    create_user(domain, email, password, artifact_dir)
+    create_user(domain, 'test_user_change_email_taken@syncloud.test', password, artifact_dir)
+    session = requests.Session()
+    response = session.post('https://www.{0}/api/user/login'.format(domain),
+                            json={'email': email, 'password': password}, verify=False)
+    assert response.status_code == 200, response.text
+
+    response = session.post('https://www.{0}/api/user/email'.format(domain),
+                            json={'current_password': 'wrong_password', 'email': new_email}, verify=False)
+    assert response.status_code == 400, response.text
+    assert 'current_password' in response.text, response.text
+
+    response = session.post('https://www.{0}/api/user/email'.format(domain),
+                            json={'current_password': password, 'email': 'test_user_change_email_taken@syncloud.test'},
+                            verify=False)
+    assert response.status_code == 400, response.text
+    assert 'already registered' in response.text, response.text
+
+    smtp.clear()
+    response = session.post('https://www.{0}/api/user/email'.format(domain),
+                            json={'current_password': password, 'email': new_email}, verify=False)
+    assert response.status_code == 200, response.text
+    token = smtp.wait_for_token(artifact_dir)
+    assert token is not None
+    smtp.clear()
+
+    response = session.get('https://www.{0}/api/user/email'.format(domain), verify=False)
+    assert response.status_code == 200, response.text
+    assert json.loads(response.text)['data']['pending_email'] == new_email
+
+    response = requests.post('https://www.{0}/api/user/email/confirm'.format(domain),
+                             json={'token': token}, verify=False)
+    assert response.status_code == 200, response.text
+    assert smtp.wait_for_body('was just changed to {0}'.format(new_email), artifact_dir) is not None
+    smtp.clear()
+
+    response = requests.post('https://www.{0}/api/user/email/confirm'.format(domain),
+                             json={'token': token}, verify=False)
+    assert response.status_code == 400, response.text
+
+    response = session.get('https://www.{0}/api/user'.format(domain), verify=False)
+    assert response.status_code == 200, response.text
+    assert json.loads(response.text)['data']['email'] == new_email
+
+    response = requests.get('https://api.{0}/user/get'.format(domain),
+                            params={'email': email, 'password': password}, verify=False)
+    assert response.status_code != 200, response.text
+    response = requests.get('https://api.{0}/user/get'.format(domain),
+                            params={'email': new_email, 'password': password}, verify=False)
+    assert response.status_code == 200, response.text
+
+
+def test_user_change_email_cancel(domain, artifact_dir):
+    email = 'test_user_change_email_cancel@syncloud.test'
+    password = 'pass123456'
+    create_user(domain, email, password, artifact_dir)
+    session = requests.Session()
+    response = session.post('https://www.{0}/api/user/login'.format(domain),
+                            json={'email': email, 'password': password}, verify=False)
+    assert response.status_code == 200, response.text
+
+    response = session.post('https://www.{0}/api/user/email'.format(domain),
+                            json={'current_password': password, 'email': 'test_user_change_email_cancel_new@syncloud.test'},
+                            verify=False)
+    assert response.status_code == 200, response.text
+    token = smtp.wait_for_token(artifact_dir)
+    assert token is not None
+    smtp.clear()
+
+    response = session.delete('https://www.{0}/api/user/email'.format(domain), verify=False)
+    assert response.status_code == 200, response.text
+    response = session.get('https://www.{0}/api/user/email'.format(domain), verify=False)
+    assert json.loads(response.text)['data']['pending_email'] is None
+
+    response = requests.post('https://www.{0}/api/user/email/confirm'.format(domain),
+                             json={'token': token}, verify=False)
+    assert response.status_code == 400, response.text
+
+
+def test_user_change_email_requires_session(domain):
+    response = requests.post('https://www.{0}/api/user/email'.format(domain),
+                             json={'current_password': 'a', 'email': 'a@syncloud.test'}, verify=False)
+    assert response.status_code == 401, response.text
+
+
 def test_user_reset_password_sent_mail(domain, artifact_dir):
     email = 'test_user_reset_password_sent_mail@syncloud.test'
     password = 'pass123456'

@@ -18,6 +18,8 @@ type Mail struct {
 	resetPasswordTemplatePath   string
 	setPasswordTemplatePath     string
 	passwordChangedPath         string
+	emailChangeConfirmPath      string
+	emailChangedPath            string
 	activateTemplatePath        string
 	planSubscribeTemplatePath   string
 	planUnSubscribeTemplatePath string
@@ -59,6 +61,8 @@ func NewMail(smtp *smtp.Smtp,
 		resetPasswordTemplatePath:   mailPath + "/reset_password.txt",
 		setPasswordTemplatePath:     mailPath + "/set_password.txt",
 		passwordChangedPath:         mailPath + "/password_changed.txt",
+		emailChangeConfirmPath:      mailPath + "/email_change_confirm.txt",
+		emailChangedPath:            mailPath + "/email_changed.txt",
 		activateTemplatePath:        mailPath + "/activate.txt",
 		planSubscribeTemplatePath:   mailPath + "/plan_subscribe.txt",
 		planUnSubscribeTemplatePath: mailPath + "/plan_unsubscribe.txt",
@@ -98,6 +102,19 @@ func (m *Mail) SendSetPassword(to string) error {
 func (m *Mail) SendPasswordChanged(to string) error {
 	return m.SendNotification(m.passwordChangedPath, map[string]string{
 		"domain": m.mainDomain,
+	}, to)
+}
+
+func (m *Mail) SendEmailChangeConfirm(to string, token string) error {
+	return m.SendNotification(m.emailChangeConfirmPath, map[string]string{
+		"token":  token,
+		"domain": m.mainDomain,
+	}, to)
+}
+
+func (m *Mail) SendEmailChanged(to string, email string) error {
+	return m.SendNotification(m.emailChangedPath, map[string]string{
+		"email": email,
 	}, to)
 }
 

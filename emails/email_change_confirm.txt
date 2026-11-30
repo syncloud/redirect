@@ -1,0 +1,8 @@
+Subject: Confirm your new Syncloud email
+Hello,
+
+You asked to use this address for your Syncloud account. If it was not you, do not take any action.
+
+Use this link to confirm it: https://www.{domain}/confirm-email?token={token}
+
+Thank you for choosing Syncloud

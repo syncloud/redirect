@@ -48,6 +48,11 @@
     "newPassword": "New password",
     "changePassword": "Change password",
     "passwordChanged": "Password changed",
+    "emailTitle": "Email",
+    "emailPending": "Confirmation link sent to {email}. Open it to finish the change.",
+    "emailCancel": "Cancel",
+    "newEmail": "New email",
+    "changeEmail": "Change email",
     "dangerZone": "Danger Zone",
     "deleteThisAccount": "Delete this account",
     "deleteDescription": "Delete your account all domains and personal data.",
@@ -80,6 +85,11 @@
     "message": "We have sent you a link to confirm your address. Open it to finish creating your account.",
     "noteBefore": "Nothing arrived? Check your spam folder, or",
     "noteLink": "try registering again"
+  },
+  "confirmEmail": {
+    "title": "Email change",
+    "account": "Go to account",
+    "unknownToken": "Unknown token"
   },
   "devices": {
     "title": "Devices",

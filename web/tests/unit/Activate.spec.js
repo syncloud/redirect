@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { mount, RouterLinkStub } from '@vue/test-utils'
 import axios from 'axios'
 import MockAdapter from 'axios-mock-adapter'
 import flushPromises from 'flush-promises'
@@ -17,6 +17,7 @@ test('Activate success', async () => {
     {
       attachTo: document.body,
       global: {
+        components: { RouterLink: RouterLinkStub },
         mocks: {
           $route: { query: { token: '123' } }
         }
@@ -37,6 +38,7 @@ test('Activate no token', async () => {
     {
       attachTo: document.body,
       global: {
+        components: { RouterLink: RouterLinkStub },
         mocks: {
           $route: { query: {} }
         }
@@ -61,6 +63,7 @@ test('Activate error', async () => {
     {
       attachTo: document.body,
       global: {
+        components: { RouterLink: RouterLinkStub },
         mocks: {
           $route: { query: { token: '123' } }
         }
@@ -86,6 +89,7 @@ test('Activate unknown error', async () => {
     {
       attachTo: document.body,
       global: {
+        components: { RouterLink: RouterLinkStub },
         mocks: {
           $route: { query: { token: '123' } },
           $router: mockRouter

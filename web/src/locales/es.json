@@ -48,6 +48,11 @@
     "newPassword": "Nueva contraseña",
     "changePassword": "Cambiar contraseña",
     "passwordChanged": "Contraseña cambiada",
+    "emailTitle": "Correo electrónico",
+    "emailPending": "Enlace de confirmación enviado a {email}. Ábrelo para completar el cambio.",
+    "emailCancel": "Cancelar",
+    "newEmail": "Nuevo correo electrónico",
+    "changeEmail": "Cambiar correo electrónico",
     "dangerZone": "Zona de peligro",
     "deleteThisAccount": "Eliminar esta cuenta",
     "deleteDescription": "Elimina tu cuenta, todos los dominios y los datos personales.",
@@ -80,6 +85,11 @@
     "message": "Te hemos enviado un enlace para confirmar tu dirección. Ábrelo para terminar de crear tu cuenta.",
     "noteBefore": "¿No llegó nada? Revisa tu carpeta de spam, o",
     "noteLink": "intenta registrarte de nuevo"
+  },
+  "confirmEmail": {
+    "title": "Cambio de correo electrónico",
+    "account": "Ir a la cuenta",
+    "unknownToken": "Token desconocido"
   },
   "devices": {
     "title": "Dispositivos",
