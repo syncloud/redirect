@@ -70,6 +70,10 @@ func (w WwwUsersStub) UserSetPassword(_ *model.UserPasswordSetRequest) error {
 	panic("implement me")
 }
 
+func (w WwwUsersStub) ChangePassword(_ *model.User, _ *model.UserPasswordChangeRequest) error {
+	panic("implement me")
+}
+
 func (w WwwUsersStub) Save(_ *model.User) error {
 	panic("implement me")
 }

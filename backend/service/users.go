@@ -35,6 +35,7 @@ type UsersMail interface {
 	SendPlanSubscribed(to string) error
 	SendPlanUnSubscribed(to string) error
 	SendSetPassword(to string) error
+	SendPasswordChanged(to string) error
 	SendResetPassword(to string, token string) error
 }
 
@@ -278,6 +279,23 @@ func (u *Users) UserSetPassword(request *model.UserPasswordSetRequest) error {
 	}
 	err = u.actions.DeleteAction(action.Id)
 	return err
+}
+
+func (u *Users) ChangePassword(user *model.User, request *model.UserPasswordChangeRequest) error {
+	fieldValidator := validation.New()
+	password := fieldValidator.NewPassword(request.Password)
+	if fieldValidator.HasErrors() {
+		return &model.ParameterError{ParameterErrors: fieldValidator.ToParametersMessages()}
+	}
+	if request.CurrentPassword == nil || Hash(*request.CurrentPassword) != user.PasswordHash {
+		return model.SingleParameterError("current_password", "Wrong password")
+	}
+	user.PasswordHash = Hash(*password)
+	err := u.db.UpdateUser(user)
+	if err != nil {
+		return err
+	}
+	return u.usersMail.SendPasswordChanged(user.Email)
 }
 
 func Hash(password string) string {

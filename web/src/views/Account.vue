@@ -70,8 +70,8 @@
 
               <div class="pay-section-label">{{ $t('account.billingLabel') }}</div>
               <el-radio-group v-if="userLoaded" v-model="period" size="large">
-                <el-radio-button label="month" data-testid="billing-month">{{ $t('account.monthly') }}</el-radio-button>
-                <el-radio-button label="year" data-testid="billing-year">{{ $t('account.annual') }}</el-radio-button>
+                <el-radio-button value="month" data-testid="billing-month">{{ $t('account.monthly') }}</el-radio-button>
+                <el-radio-button value="year" data-testid="billing-year">{{ $t('account.annual') }}</el-radio-button>
               </el-radio-group>
 
               <div class="pay-section-label">{{ $t('account.planLabel') }}</div>
@@ -277,6 +277,43 @@
         </el-col>
 
         <el-col :xs="24" :md="12">
+          <el-card class="account-card" shadow="never">
+            <template #header>
+              <div class="card-header">
+                <span>{{ $t('account.password') }}</span>
+              </div>
+            </template>
+            <div class="password-form">
+              <el-input
+                v-model="currentPassword"
+                type="password"
+                show-password
+                :placeholder="$t('account.currentPassword')"
+                data-testid="password-current"
+              />
+              <el-input
+                v-model="newPassword"
+                type="password"
+                show-password
+                :placeholder="$t('account.newPassword')"
+                data-testid="password-new"
+              />
+              <div v-if="passwordError !== ''" class="switch-error" data-testid="password-error">{{ passwordError }}</div>
+              <div v-if="passwordChanged" class="password-changed" data-testid="password-changed">{{ $t('account.passwordChanged') }}</div>
+              <div class="card-actions">
+                <el-button
+                  type="primary"
+                  :icon="Check"
+                  :disabled="currentPassword === '' || newPassword === ''"
+                  @click="changePassword"
+                  data-testid="password-submit"
+                >{{ $t('account.changePassword') }}</el-button>
+              </div>
+            </div>
+          </el-card>
+        </el-col>
+
+        <el-col :xs="24" :md="12">
           <el-card class="account-card danger-card" shadow="never">
             <template #header>
               <div class="card-header">
@@ -373,8 +410,12 @@ export default {
   },
   data () {
     return {
-      notificationEnabled: Boolean,
+      notificationEnabled: false,
       email: '',
+      currentPassword: '',
+      newPassword: '',
+      passwordError: '',
+      passwordChanged: false,
       subscriptionId: String,
       subscriptionType: undefined,
       subscriptionPeriod: '',
@@ -632,6 +673,28 @@ export default {
           console.error('failed to load the PayPal JS SDK script', err)
         })
     },
+    changePassword: function () {
+      this.passwordError = ''
+      this.passwordChanged = false
+      axios.post('/api/user/password', { current_password: this.currentPassword, password: this.newPassword })
+        .then(_ => {
+          this.currentPassword = ''
+          this.newPassword = ''
+          this.passwordChanged = true
+        })
+        .catch(err => {
+          if (err.response !== undefined && err.response.status === 400) {
+            const data = err.response.data
+            if (data.parameters_messages) {
+              this.passwordError = data.parameters_messages.flatMap(pm => pm.messages).join('\n')
+            } else {
+              this.passwordError = data.message
+            }
+            return
+          }
+          this.onError(err)
+        })
+    },
     notificationSave: function () {
       const action = this.notificationEnabled ? 'enable' : 'disable'
       axios.post('/api/notification/' + action)
@@ -744,6 +807,16 @@ export default {
   justify-content: space-between;
   gap: 10px;
 }
+.password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.password-changed {
+  color: var(--el-color-success);
+}
+
 .danger-card {
   --el-card-border-color: var(--el-color-danger);
 }
