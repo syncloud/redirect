@@ -221,6 +221,7 @@ func (a *AmazonDns) actionDomain(domain string, ipv4 *string, ipv6 *string, dkim
 	changes = append(changes, a.change(action, domain, "MX", defaultTtl, mx))
 	changes = append(changes, a.change(action, domain, "SPF", defaultTtl, spf))
 	changes = append(changes, a.change(action, domain, "TXT", defaultTtl, spf))
+	changes = append(changes, a.change(action, "_dmarc."+domain, "TXT", defaultTtl, fmt.Sprintf(`"%s"`, model.DmarcPolicy)))
 
 	err := a.commit(changes, hostedZoneId)
 	return err

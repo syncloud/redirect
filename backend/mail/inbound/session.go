@@ -2,6 +2,7 @@ package inbound
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 
@@ -16,6 +17,7 @@ var (
 	ErrNoRecipients  = errors.New("no valid recipients")
 	ErrMixedDomains  = errors.New("too many recipients, send to one domain per message")
 	ErrDeviceFailure = errors.New("device connection failed")
+	ErrDeviceTls     = errors.New("device tls upgrade failed")
 )
 
 type Session struct {
@@ -27,6 +29,7 @@ type Session struct {
 	hostname    string
 	peer        string
 	helo        string
+	secure      bool
 	logger      *zap.Logger
 
 	from   string
@@ -102,11 +105,30 @@ func (s *Session) Data(r io.Reader) error {
 }
 
 func (s *Session) connect(domain string) error {
+	client, err := s.open(domain, s.secure)
+	if errors.Is(err, ErrDeviceTls) {
+		s.logger.Info("device tls failed, relaying in cleartext",
+			zap.String("domain", domain), zap.Error(err))
+		client, err = s.open(domain, false)
+	}
+	if err != nil {
+		return err
+	}
+	if err := client.Mail(s.from, nil); err != nil {
+		_ = client.Close()
+		return relayError(err)
+	}
+	s.client = client
+	s.domain = domain
+	return nil
+}
+
+func (s *Session) open(domain string, secure bool) (*smtp.Client, error) {
 	connection, err := s.dialer.Dial(domain)
 	if err != nil {
 		s.logger.Info("cannot reach the device through the tunnel",
 			zap.String("domain", domain), zap.Error(err))
-		return tryAgain(ErrUnreachable, smtp.EnhancedCode{4, 4, 1})
+		return nil, tryAgain(ErrUnreachable, smtp.EnhancedCode{4, 4, 1})
 	}
 	helo, err := Announce(connection, s.hostname, Client{
 		Address: s.peer,
@@ -116,20 +138,22 @@ func (s *Session) connect(domain string) error {
 		_ = connection.Close()
 		s.logger.Info("cannot announce the client to the device",
 			zap.String("domain", domain), zap.Error(err))
-		return relayError(err)
+		return nil, relayError(err)
+	}
+	if secure {
+		upgraded, err := Upgrade(connection, helo, domain, DialTimeout)
+		if err != nil {
+			_ = connection.Close()
+			return nil, fmt.Errorf("%w: %v", ErrDeviceTls, err)
+		}
+		connection = upgraded
 	}
 	client := smtp.NewClient(connection)
 	if err := client.Hello(helo); err != nil {
 		_ = client.Close()
-		return relayError(err)
+		return nil, relayError(err)
 	}
-	if err := client.Mail(s.from, nil); err != nil {
-		_ = client.Close()
-		return relayError(err)
-	}
-	s.client = client
-	s.domain = domain
-	return nil
+	return client, nil
 }
 
 func (s *Session) Reset() {

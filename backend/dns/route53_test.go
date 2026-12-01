@@ -128,3 +128,39 @@ func TestAmazonDns_UpdateDomainRecords_MxForACustomDomain(t *testing.T) {
 	assert.Nil(t, err)
 	assert.Equal(t, "1 example-com.mx.syncloud.it.", mx)
 }
+
+func txtRecord(client *Route53Stub, name string) (string, error) {
+	for _, change := range client.resourceRecordSetsInput.ChangeBatch.Changes {
+		set := change.ResourceRecordSet
+		if *set.Type == "TXT" && *set.Name == name {
+			return *set.ResourceRecords[0].Value, nil
+		}
+	}
+	return "", fmt.Errorf("no TXT record was written for %s", name)
+}
+
+func TestAmazonDns_UpdateDomainRecords_PublishesDmarc(t *testing.T) {
+	client := &Route53Stub{}
+	amazonDns := New(client, metrics.New(), 10, "syncloud.it", log.Default())
+
+	err := amazonDns.UpdateDomainRecords(&model.Domain{Name: "alice.syncloud.it"})
+
+	assert.Nil(t, err)
+	dmarc, err := txtRecord(client, "_dmarc.alice.syncloud.it.")
+	assert.Nil(t, err)
+	assert.Equal(t, `"v=DMARC1; p=none"`, dmarc)
+	assert.Equal(t, "CREATE", *client.resourceRecordSetsInput.ChangeBatch.Changes[0].Action)
+}
+
+func TestAmazonDns_DeleteDomainRecords_RemovesDmarc(t *testing.T) {
+	client := &Route53Stub{}
+	amazonDns := New(client, metrics.New(), 10, "syncloud.it", log.Default())
+
+	err := amazonDns.DeleteDomainRecords(&model.Domain{Name: "alice.syncloud.it"})
+
+	assert.Nil(t, err)
+	dmarc, err := txtRecord(client, "_dmarc.alice.syncloud.it.")
+	assert.Nil(t, err)
+	assert.Equal(t, `"v=DMARC1; p=none"`, dmarc)
+	assert.Equal(t, "DELETE", *client.resourceRecordSetsInput.ChangeBatch.Changes[0].Action)
+}

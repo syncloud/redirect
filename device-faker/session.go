@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"io"
-	"net"
 
 	"github.com/emersion/go-smtp"
 )
@@ -12,7 +11,7 @@ var ErrConnectionDropped = errors.New("connection dropped on purpose")
 
 type Session struct {
 	mailbox    *Mailbox
-	connection net.Conn
+	conn       *smtp.Conn
 	recipients []string
 }
 
@@ -45,10 +44,11 @@ func (s *Session) Data(reader io.Reader) error {
 			Message:      "message refused",
 		}
 	case Drop:
-		_ = s.connection.Close()
+		_ = s.conn.Conn().Close()
 		return ErrConnectionDropped
 	}
-	s.mailbox.Add(Message{Recipients: s.recipients, Body: string(body)})
+	_, secured := s.conn.TLSConnectionState()
+	s.mailbox.Add(Message{Recipients: s.recipients, Body: string(body), Tls: secured})
 	return nil
 }
 

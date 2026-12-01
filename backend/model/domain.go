@@ -30,6 +30,7 @@ type (
 		MailRelay            bool       `json:"-"`
 		UserId               int64      `json:"-"`
 		HostedZoneId         string     `json:"-"`
+		Dmarc                *string    `json:"-"`
 		Name                 string     `json:"name,omitempty"`
 		NameServers          []*string  `json:"name_servers,omitempty"`
 	}

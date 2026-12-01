@@ -75,13 +75,15 @@ type DomainsDbStub struct {
 	userStatus   int64
 	relay        bool
 	ip           *string
+	dmarc        *string
+	saved        *model.Domain
 }
 
 func (db *DomainsDbStub) GetDomainByToken(_ string) (*model.Domain, error) {
 	if db.found {
 		return &model.Domain{
 			Name: "name", UserId: db.userId, HostedZoneId: db.hostedZoneId,
-			Relay: db.relay, Ip: db.ip}, nil
+			Relay: db.relay, Ip: db.ip, Dmarc: db.dmarc}, nil
 	}
 	return nil, nil
 }
@@ -120,8 +122,9 @@ func (db *DomainsDbStub) InsertDomain(_ *model.Domain) error {
 	return nil
 
 }
-func (db *DomainsDbStub) UpdateDomain(_ *model.Domain) error {
+func (db *DomainsDbStub) UpdateDomain(domain *model.Domain) error {
 	db.updated = true
+	db.saved = domain
 	return nil
 
 }
@@ -151,12 +154,14 @@ func (d *DetectorStub) Changed(
 	_ *string,
 	_ *string,
 	_ bool,
+	_ *string,
 	_ bool,
 	_ *string,
 	_ *string,
 	_ *string,
 	_ *string,
-	_ bool) bool {
+	_ bool,
+	_ *string) bool {
 	return d.changed
 }
 
@@ -511,7 +516,8 @@ func TestDomains_Update_RelayTurnedOffRewritesDns(t *testing.T) {
 }
 
 func TestDomains_Update_UnchangedRelayLeavesDnsAlone(t *testing.T) {
-	db := &DomainsDbStub{found: true, userId: 1, hostedZoneId: "1"}
+	dmarc := model.DmarcPolicy
+	db := &DomainsDbStub{found: true, userId: 1, hostedZoneId: "1", dmarc: &dmarc}
 
 	dnsStub := updateRelayWithoutAddressChange(db, false)
 
@@ -595,4 +601,23 @@ func TestDomainAcquire_CountsNothingWhenTheDomainIsSomeoneElses(t *testing.T) {
 
 	assert.NotNil(t, err)
 	assert.Empty(t, acquireCounts(t, m))
+}
+
+func TestDomains_Update_PublishesDmarcForADomainThatNeverHadIt(t *testing.T) {
+	db := &DomainsDbStub{found: true, userId: 1, hostedZoneId: "1"}
+
+	dnsStub := updateRelayWithoutAddressChange(db, false)
+
+	assert.True(t, dnsStub.updated, "a domain without dmarc must get its records rewritten")
+	assert.Equal(t, model.DmarcPolicy, *db.saved.Dmarc)
+}
+
+func TestDomains_Update_KeepsDmarcWhenNothingChanged(t *testing.T) {
+	dmarc := model.DmarcPolicy
+	db := &DomainsDbStub{found: true, userId: 1, hostedZoneId: "1", dmarc: &dmarc}
+
+	dnsStub := updateRelayWithoutAddressChange(db, false)
+
+	assert.False(t, dnsStub.updated)
+	assert.Equal(t, model.DmarcPolicy, *db.saved.Dmarc)
 }

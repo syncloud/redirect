@@ -13,16 +13,21 @@ type SmtpServer struct {
 	server *smtp.Server
 }
 
-func NewSmtpServer(address string, mailbox *Mailbox) *SmtpServer {
+func NewSmtpServer(address string, mailbox *Mailbox) (*SmtpServer, error) {
+	tlsConfig, err := SelfSigned("device.faker")
+	if err != nil {
+		return nil, err
+	}
 	server := smtp.NewServer(smtp.BackendFunc(func(c *smtp.Conn) (smtp.Session, error) {
-		return &Session{mailbox: mailbox, connection: c.Conn()}, nil
+		return &Session{mailbox: mailbox, conn: c}, nil
 	}))
+	server.TLSConfig = tlsConfig
 	server.Addr = address
 	server.Domain = "device.faker"
 	server.ReadTimeout = time.Minute
 	server.WriteTimeout = time.Minute
 	server.AllowInsecureAuth = false
-	return &SmtpServer{server: server}
+	return &SmtpServer{server: server}, nil
 }
 
 func (s *SmtpServer) Start() error {

@@ -23,11 +23,13 @@ type fakeUpstream struct {
 	conn        net.Conn
 	connections int
 	remote      net.Addr
+	tlsVersion  string
 }
 
-func (u *fakeUpstream) Connect(remote net.Addr, _ net.Addr) (net.Conn, error) {
+func (u *fakeUpstream) Connect(remote net.Addr, _ net.Addr, tlsVersion string) (net.Conn, error) {
 	u.connections++
 	u.remote = remote
+	u.tlsVersion = tlsVersion
 	if u.conn == nil {
 		return nil, errors.New("no upstream")
 	}
@@ -152,6 +154,7 @@ func TestConversation_ReplaysGreetingAndRelaysCleartextSession(t *testing.T) {
 	require.NoError(t, result.err)
 	assert.Equal(t, []string{"EHLO sender.test", "MAIL FROM:<a@sender.test>"}, result.received)
 	assert.Equal(t, 1, upstream.connections)
+	assert.Empty(t, upstream.tlsVersion)
 }
 
 func TestConversation_UpgradesToTlsThenRelays(t *testing.T) {
@@ -188,6 +191,7 @@ func TestConversation_UpgradesToTlsThenRelays(t *testing.T) {
 	result := <-backendResults
 	require.NoError(t, result.err)
 	assert.Equal(t, []string{"EHLO sender.test"}, result.received)
+	assert.Equal(t, "TLS 1.3", upstream.tlsVersion)
 }
 
 func TestConversation_RejectsDataPipelinedBeforeTheUpgrade(t *testing.T) {
