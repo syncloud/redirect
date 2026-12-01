@@ -63,11 +63,12 @@ func (c *Conversation) Serve(client net.Conn) error {
 			if err := secure.Handshake(); err != nil {
 				return err
 			}
-			return c.relay(secure, newReader(secure), remote, local, "", "")
+			return c.relay(secure, newReader(secure), remote, local,
+				tls.VersionName(secure.ConnectionState().Version), "", "")
 		case "QUIT":
 			return writeLines(client, "221 2.0.0 Bye")
 		default:
-			return c.relay(client, reader, remote, local, greeting, line)
+			return c.relay(client, reader, remote, local, "", greeting, line)
 		}
 	}
 }
@@ -83,8 +84,8 @@ func (c *Conversation) capabilities() []string {
 }
 
 func (c *Conversation) relay(client net.Conn, clientReader *bufio.Reader, remote net.Addr,
-	local net.Addr, greeting string, pending string) error {
-	server, err := c.upstream.Connect(remote, local)
+	local net.Addr, tlsVersion string, greeting string, pending string) error {
+	server, err := c.upstream.Connect(remote, local, tlsVersion)
 	if err != nil {
 		return err
 	}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/emersion/go-smtp"
 	"github.com/pires/go-proxyproto"
+	"github.com/pires/go-proxyproto/tlvparse"
 	"github.com/syncloud/redirect/mail"
 	"go.uber.org/zap"
 )
@@ -26,6 +27,11 @@ func NewServer(address string, hostname string, router *Router, dialer DeviceDia
 	s := &Server{logger: logger}
 	server := smtp.NewServer(smtp.BackendFunc(func(c *smtp.Conn) (smtp.Session, error) {
 		peer := peerOf(c)
+		secure, err := secureOf(c)
+		if err != nil {
+			logger.Error("inbound proxy header is unreadable", zap.String("peer", peer), zap.Error(err))
+			return nil, err
+		}
 		if !connections.Acquire(peer) {
 			logger.Info("inbound refused a connection", zap.String("peer", peer))
 			return nil, mail.ErrTooManyConnections
@@ -33,7 +39,7 @@ func NewServer(address string, hostname string, router *Router, dialer DeviceDia
 		return &Session{
 			router: router, dialer: dialer, connections: connections, inFlight: inFlight,
 			traffic:  traffic,
-			hostname: hostname, peer: peer, helo: c.Hostname(),
+			hostname: hostname, peer: peer, helo: c.Hostname(), secure: secure,
 			logger: logger,
 		}, nil
 	}))
@@ -94,4 +100,24 @@ func peerOf(c *smtp.Conn) string {
 		return c.Conn().RemoteAddr().String()
 	}
 	return host
+}
+
+func secureOf(c *smtp.Conn) (bool, error) {
+	if c == nil {
+		return false, nil
+	}
+	conn, ok := c.Conn().(*proxyproto.Conn)
+	if !ok {
+		return false, nil
+	}
+	header := conn.ProxyHeader()
+	if header == nil {
+		return false, nil
+	}
+	tlvs, err := header.TLVs()
+	if err != nil {
+		return false, err
+	}
+	ssl, found := tlvparse.FindSSL(tlvs)
+	return found && ssl.ClientSSL(), nil
 }

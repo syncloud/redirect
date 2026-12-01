@@ -347,9 +347,10 @@ func (d *Domains) Update(request model.DomainUpdateRequest, requestIp *string) (
 		ipv6 = request.Ipv6
 	}
 
+	dmarc := model.DmarcPolicy
 	changed := d.detector.Changed(
-		domain.MapLocalAddress, domain.Ip, domain.Ipv6, domain.DkimKey, domain.LocalIp, domain.Relay,
-		mapLocalAddress, ipv4, ipv6, dkimKey, localIpv4, request.Relay)
+		domain.MapLocalAddress, domain.Ip, domain.Ipv6, domain.DkimKey, domain.LocalIp, domain.Relay, domain.Dmarc,
+		mapLocalAddress, ipv4, ipv6, dkimKey, localIpv4, request.Relay, &dmarc)
 
 	domain.Ip = ipv4
 	domain.LocalIp = localIpv4
@@ -368,6 +369,7 @@ func (d *Domains) Update(request model.DomainUpdateRequest, requestIp *string) (
 		if err != nil {
 			return nil, err
 		}
+		domain.Dmarc = &dmarc
 	}
 
 	now := time.Now()

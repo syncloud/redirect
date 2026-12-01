@@ -11,12 +11,14 @@ type Detector interface {
 		existingDkimKey *string,
 		existingLocalIp *string,
 		existingRelay bool,
+		existingDmarc *string,
 		newMapLocalAddress bool,
 		newIp *string,
 		newIpv6 *string,
 		newDkimKey *string,
 		newLocalIp *string,
-		newRelay bool) bool
+		newRelay bool,
+		newDmarc *string) bool
 }
 
 func New() *RequestDetector {
@@ -24,15 +26,16 @@ func New() *RequestDetector {
 }
 
 func (d *RequestDetector) Changed(
-	existingMapLocalAddress bool, existingIp *string, existingIpv6 *string, existingDkimKey *string, existingLocalIp *string, existingRelay bool,
-	newMapLocalAddress bool, newIp *string, newIpv6 *string, newDkimKey *string, newLocalIp *string, newRelay bool) bool {
+	existingMapLocalAddress bool, existingIp *string, existingIpv6 *string, existingDkimKey *string, existingLocalIp *string, existingRelay bool, existingDmarc *string,
+	newMapLocalAddress bool, newIp *string, newIpv6 *string, newDkimKey *string, newLocalIp *string, newRelay bool, newDmarc *string) bool {
 
 	changed := (existingMapLocalAddress != newMapLocalAddress) ||
 		!Equals(existingIp, newIp) ||
 		!Equals(existingLocalIp, newLocalIp) ||
 		!Equals(existingIpv6, newIpv6) ||
 		!Equals(existingDkimKey, newDkimKey) ||
-		(existingRelay != newRelay)
+		(existingRelay != newRelay) ||
+		!Equals(existingDmarc, newDmarc)
 
 	return changed
 }

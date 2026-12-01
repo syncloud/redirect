@@ -11,6 +11,7 @@ const (
 type Message struct {
 	Recipients []string `json:"recipients"`
 	Body       string   `json:"body"`
+	Tls        bool     `json:"tls"`
 }
 
 type Behaviour struct {

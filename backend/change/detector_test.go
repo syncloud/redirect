@@ -10,6 +10,7 @@ func TestNotChanged(t *testing.T) {
 	ipv6 := "1"
 	dkim := "1"
 	localIp := "1"
+	dmarc := "v=DMARC1; p=none"
 
 	newIp := "1"
 	newIpv6 := "1"
@@ -17,8 +18,8 @@ func TestNotChanged(t *testing.T) {
 	newLocalIp := "1"
 	detector := New()
 	changed := detector.Changed(
-		true, &ip, &ipv6, &dkim, &localIp, false,
-		true, &newIp, &newIpv6, &newDkim, &newLocalIp, false)
+		true, &ip, &ipv6, &dkim, &localIp, false, &dmarc,
+		true, &newIp, &newIpv6, &newDkim, &newLocalIp, false, &dmarc)
 
 	assert.False(t, changed)
 }
@@ -28,6 +29,7 @@ func TestIpChanged(t *testing.T) {
 	ipv6 := "1"
 	dkim := "1"
 	localIp := "1"
+	dmarc := "v=DMARC1; p=none"
 
 	newIp := "2"
 	newIpv6 := "1"
@@ -35,8 +37,8 @@ func TestIpChanged(t *testing.T) {
 	newLocalIp := "1"
 	detector := New()
 	changed := detector.Changed(
-		true, &ip, &ipv6, &dkim, &localIp, false,
-		true, &newIp, &newIpv6, &newDkim, &newLocalIp, false)
+		true, &ip, &ipv6, &dkim, &localIp, false, &dmarc,
+		true, &newIp, &newIpv6, &newDkim, &newLocalIp, false, &dmarc)
 
 	assert.True(t, changed)
 }
@@ -46,6 +48,7 @@ func TestIpv6Changed(t *testing.T) {
 	ipv6 := "1"
 	dkim := "1"
 	localIp := "1"
+	dmarc := "v=DMARC1; p=none"
 
 	newIp := "1"
 	newIpv6 := "2"
@@ -53,8 +56,8 @@ func TestIpv6Changed(t *testing.T) {
 	newLocalIp := "1"
 	detector := New()
 	changed := detector.Changed(
-		true, &ip, &ipv6, &dkim, &localIp, false,
-		true, &newIp, &newIpv6, &newDkim, &newLocalIp, false)
+		true, &ip, &ipv6, &dkim, &localIp, false, &dmarc,
+		true, &newIp, &newIpv6, &newDkim, &newLocalIp, false, &dmarc)
 
 	assert.True(t, changed)
 }
@@ -64,6 +67,7 @@ func TestDkimChanged(t *testing.T) {
 	ipv6 := "1"
 	dkim := "1"
 	localIp := "1"
+	dmarc := "v=DMARC1; p=none"
 
 	newIp := "1"
 	newIpv6 := "1"
@@ -71,8 +75,8 @@ func TestDkimChanged(t *testing.T) {
 	newLocalIp := "1"
 	detector := New()
 	changed := detector.Changed(
-		true, &ip, &ipv6, &dkim, &localIp, false,
-		true, &newIp, &newIpv6, &newDkim, &newLocalIp, false)
+		true, &ip, &ipv6, &dkim, &localIp, false, &dmarc,
+		true, &newIp, &newIpv6, &newDkim, &newLocalIp, false, &dmarc)
 
 	assert.True(t, changed)
 }
@@ -82,6 +86,7 @@ func TestLocalIpChanged(t *testing.T) {
 	ipv6 := "1"
 	dkim := "1"
 	localIp := "1"
+	dmarc := "v=DMARC1; p=none"
 
 	newIp := "1"
 	newIpv6 := "1"
@@ -89,8 +94,8 @@ func TestLocalIpChanged(t *testing.T) {
 	newLocalIp := "2"
 	detector := New()
 	changed := detector.Changed(
-		true, &ip, &ipv6, &dkim, &localIp, false,
-		true, &newIp, &newIpv6, &newDkim, &newLocalIp, false)
+		true, &ip, &ipv6, &dkim, &localIp, false, &dmarc,
+		true, &newIp, &newIpv6, &newDkim, &newLocalIp, false, &dmarc)
 
 	assert.True(t, changed)
 }
@@ -100,6 +105,7 @@ func TestMapLocalAddressChanged(t *testing.T) {
 	ipv6 := "1"
 	dkim := "1"
 	localIp := "1"
+	dmarc := "v=DMARC1; p=none"
 
 	newIp := "1"
 	newIpv6 := "1"
@@ -107,8 +113,8 @@ func TestMapLocalAddressChanged(t *testing.T) {
 	newLocalIp := "1"
 	detector := New()
 	changed := detector.Changed(
-		true, &ip, &ipv6, &dkim, &localIp, false,
-		false, &newIp, &newIpv6, &newDkim, &newLocalIp, false)
+		true, &ip, &ipv6, &dkim, &localIp, false, &dmarc,
+		false, &newIp, &newIpv6, &newDkim, &newLocalIp, false, &dmarc)
 
 	assert.True(t, changed)
 }
@@ -128,11 +134,43 @@ func TestRelayChanged(t *testing.T) {
 	ipv6 := "1"
 	dkim := "1"
 	localIp := "1"
+	dmarc := "v=DMARC1; p=none"
 
 	detector := New()
 	changed := detector.Changed(
-		true, &ip, &ipv6, &dkim, &localIp, false,
-		true, &ip, &ipv6, &dkim, &localIp, true)
+		true, &ip, &ipv6, &dkim, &localIp, false, &dmarc,
+		true, &ip, &ipv6, &dkim, &localIp, true, &dmarc)
+
+	assert.True(t, changed)
+}
+
+func TestDmarcNeverPublished(t *testing.T) {
+	ip := "1"
+	ipv6 := "1"
+	dkim := "1"
+	localIp := "1"
+	dmarc := "v=DMARC1; p=none"
+
+	detector := New()
+	changed := detector.Changed(
+		true, &ip, &ipv6, &dkim, &localIp, false, nil,
+		true, &ip, &ipv6, &dkim, &localIp, false, &dmarc)
+
+	assert.True(t, changed)
+}
+
+func TestDmarcPolicyChanged(t *testing.T) {
+	ip := "1"
+	ipv6 := "1"
+	dkim := "1"
+	localIp := "1"
+	dmarc := "v=DMARC1; p=none"
+	newDmarc := "v=DMARC1; p=quarantine"
+
+	detector := New()
+	changed := detector.Changed(
+		true, &ip, &ipv6, &dkim, &localIp, false, &dmarc,
+		true, &ip, &ipv6, &dkim, &localIp, false, &newDmarc)
 
 	assert.True(t, changed)
 }

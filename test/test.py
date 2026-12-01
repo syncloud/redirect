@@ -1,5 +1,7 @@
+import html
 import json
 import os
+import re
 import smtplib
 import socket
 import ssl
@@ -1447,7 +1449,9 @@ def test_mail_inbound_delivers_over_starttls(domain, device_host, artifact_dir, 
 
     delivered = mail_device.messages(expected=2)
     assert len(delivered) == 2, delivered
+    assert not delivered[0]['tls'], delivered
     assert 'inbound-starttls' in delivered[1]['body'], delivered
+    assert delivered[1]['tls'], delivered
     names = certificate_text(certificate)
     assert '*.mx.{0}'.format(domain) in names, names
 
@@ -1630,6 +1634,29 @@ def mx_records(device_host):
     response = requests.get('http://{0}:4566/faker/mx'.format(device_host), timeout=10)
     assert response.status_code == 200, response.text
     return response.json()
+
+
+def txt_records(device_host):
+    response = requests.get('http://{0}:4566/2013-04-01/hostedzone/faker/rrset'.format(device_host), timeout=10)
+    assert response.status_code == 200, response.text
+    records = {}
+    for name, values in re.findall(r'<Name>([^<]*)</Name><Type>TXT</Type><TTL>\d+</TTL><ResourceRecords>(.*?)</ResourceRecords>',
+                                   response.text):
+        records[name] = [html.unescape(value) for value in re.findall(r'<Value>([^<]*)</Value>', values)]
+    return records
+
+
+def test_domain_update_publishes_dmarc(domain, device_host, artifact_dir):
+    email = 'dmarc@syncloud.test'
+    password = 'pass123456'
+    domain_name = 'dmarc.{0}'.format(domain)
+    create_user(domain, email, password, artifact_dir)
+    update_token = api.domain_acquire(domain, domain_name, email, password)
+
+    mail_enable_relay(domain, update_token, relay=False)
+
+    records = txt_records(device_host)
+    assert records.get('_dmarc.{0}.'.format(domain_name)) == ['"v=DMARC1; p=none"'], records
 
 
 def test_mail_inbound_update_points_mx_at_the_relay(domain, device_host, artifact_dir):

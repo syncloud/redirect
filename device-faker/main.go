@@ -28,7 +28,11 @@ func main() {
 	mailbox := NewMailbox()
 	tunnels := NewTunnels(*frpc, *serverAddr, *serverName, localPort, *workDir)
 
-	if err := NewSmtpServer(*smtpAddress, mailbox).Start(); err != nil {
+	smtpServer, err := NewSmtpServer(*smtpAddress, mailbox)
+	if err != nil {
+		log.Fatalf("device smtp failed to set up: %v", err)
+	}
+	if err := smtpServer.Start(); err != nil {
 		log.Fatalf("device smtp failed to start: %v", err)
 	}
 	if err := NewRest(*apiAddress, mailbox, tunnels).Start(); err != nil {

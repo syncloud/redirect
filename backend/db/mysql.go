@@ -267,7 +267,8 @@ func (m *MySql) getDomainByField(field string, value string) (*model.Domain, err
 			"mail_relay, "+
 			"last_update, "+
 			"lower(name), "+
-			"hosted_zone_id "+
+			"hosted_zone_id, "+
+			"dmarc "+
 			"FROM domain "+
 			"WHERE "+field+" = ?", value)
 
@@ -294,6 +295,7 @@ func (m *MySql) getDomainByField(field string, value string) (*model.Domain, err
 		&domain.LastUpdate,
 		&domain.Name,
 		&domain.HostedZoneId,
+		&domain.Dmarc,
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -434,7 +436,8 @@ func (m *MySql) UpdateDomain(domain *model.Domain) error {
 			"web_local_port = ?, " +
 			"relay = ?, " +
 			"mail_relay = ?, " +
-			"last_update = ? " +
+			"last_update = ?, " +
+			"dmarc = ? " +
 			"WHERE id = ?")
 	if err != nil {
 		log.Println("sql error: ", err)
@@ -460,6 +463,7 @@ func (m *MySql) UpdateDomain(domain *model.Domain) error {
 		domain.Relay,
 		domain.MailRelay,
 		domain.LastUpdate,
+		domain.Dmarc,
 		domain.Id,
 	)
 	if err != nil {

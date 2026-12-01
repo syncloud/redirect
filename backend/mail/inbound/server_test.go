@@ -1,6 +1,7 @@
 package inbound
 
 import (
+	"crypto/tls"
 	"fmt"
 	"io"
 	"net"
@@ -12,6 +13,7 @@ import (
 
 	gosmtp "github.com/emersion/go-smtp"
 	"github.com/pires/go-proxyproto"
+	"github.com/pires/go-proxyproto/tlvparse"
 	"github.com/stretchr/testify/assert"
 	"github.com/syncloud/redirect/mail"
 	"github.com/syncloud/redirect/model"
@@ -22,8 +24,10 @@ type fakeDevice struct {
 	address string
 	rcptErr error
 	dataErr error
+	tls     *tls.Config
 
 	mutex      sync.Mutex
+	secured    bool
 	client     string
 	helo       string
 	from       string
@@ -62,9 +66,11 @@ func (s *deviceSession) Data(r io.Reader) error {
 	if s.device.dataErr != nil {
 		return s.device.dataErr
 	}
+	_, secured := s.conn.TLSConnectionState()
 	s.device.mutex.Lock()
 	defer s.device.mutex.Unlock()
 	s.device.body = string(body)
+	s.device.secured = secured
 	return nil
 }
 
@@ -82,6 +88,12 @@ func (d *fakeDevice) seen() (string, string) {
 	d.mutex.Lock()
 	defer d.mutex.Unlock()
 	return d.client, d.helo
+}
+
+func (d *fakeDevice) wasSecured() bool {
+	d.mutex.Lock()
+	defer d.mutex.Unlock()
+	return d.secured
 }
 
 func (d *fakeDevice) got() ([]string, string) {
@@ -102,6 +114,7 @@ func startDevice(device *fakeDevice) (*fakeDevice, func(), error) {
 		return &deviceSession{device: device, conn: c}, nil
 	}))
 	server.Domain = "device.syncloud.it"
+	server.TLSConfig = device.tls
 	go func() { _ = server.Serve(listener) }()
 	device.address = listener.Addr().String()
 	return device, func() { _ = server.Close() }, nil
@@ -205,10 +218,14 @@ func relayDomain(name string) *model.Domain {
 }
 
 func dial(address string) (*smtp.Client, error) {
+	return dialAs(address, false)
+}
+
+func dialAs(address string, secure bool) (*smtp.Client, error) {
 	var err error
 	for i := 0; i < 100; i++ {
 		var client *smtp.Client
-		client, err = proxyDial(address, "203.0.113.1")
+		client, err = proxyDialAs(address, "203.0.113.1", secure)
 		if err == nil {
 			return client, nil
 		}
@@ -218,7 +235,11 @@ func dial(address string) (*smtp.Client, error) {
 }
 
 func deliver(address string, recipients ...string) error {
-	client, err := dial(address)
+	return deliverAs(address, false, recipients...)
+}
+
+func deliverAs(address string, secure bool, recipients ...string) error {
+	client, err := dialAs(address, secure)
 	if err != nil {
 		return err
 	}
@@ -368,16 +389,32 @@ func TestInbound_ManyRecipientsOnOneDevice(t *testing.T) {
 }
 
 func proxyDial(address string, client string) (*smtp.Client, error) {
-	connection, err := net.Dial("tcp", address)
-	if err != nil {
-		return nil, err
-	}
+	return proxyDialAs(address, client, false)
+}
+
+func proxyDialAs(address string, client string, secure bool) (*smtp.Client, error) {
 	header := &proxyproto.Header{
 		Version:           2,
 		Command:           proxyproto.PROXY,
 		TransportProtocol: proxyproto.TCPv4,
 		SourceAddr:        &net.TCPAddr{IP: net.ParseIP(client), Port: 40000},
 		DestinationAddr:   &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 10025},
+	}
+	if secure {
+		ssl, err := tlvparse.PP2SSL{
+			Client: tlvparse.PP2_BITFIELD_CLIENT_SSL,
+			TLV:    []proxyproto.TLV{{Type: proxyproto.PP2_SUBTYPE_SSL_VERSION, Value: []byte("TLS 1.3")}},
+		}.Marshal()
+		if err != nil {
+			return nil, err
+		}
+		if err := header.SetTLVs([]proxyproto.TLV{ssl}); err != nil {
+			return nil, err
+		}
+	}
+	connection, err := net.Dial("tcp", address)
+	if err != nil {
+		return nil, err
 	}
 	if _, err := header.WriteTo(connection); err != nil {
 		return nil, err
