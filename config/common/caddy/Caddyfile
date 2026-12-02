@@ -72,7 +72,7 @@ mail-relay.{$REDIRECT_DOMAIN} {
 	respond 404
 }
 
-*.mx.{$REDIRECT_DOMAIN} {
+mx.{$REDIRECT_DOMAIN}, *.mx.{$REDIRECT_DOMAIN} {
 	import syncloud_tls
 	respond 404
 }
