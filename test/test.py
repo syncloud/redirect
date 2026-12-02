@@ -1456,6 +1456,22 @@ def test_mail_inbound_delivers_over_starttls(domain, device_host, artifact_dir, 
     assert '*.mx.{0}'.format(domain) in names, names
 
 
+def test_mail_inbound_starttls_for_the_relay_host(domain, device_host, artifact_dir, mail_device):
+    domain_name, _ = mail_tunnel(domain, device_host, artifact_dir, mail_device,
+                                 'mailrelayhost', 'mail_relay_host@syncloud.test')
+    add_host_alias('mx', device_host, domain)
+    mx_host = 'mx.{0}'.format(domain)
+
+    certificate = mail_send_starttls(mx_host, 'sender@example.com',
+                                     'user@{0}'.format(domain_name), 'inbound-relay-host')
+
+    delivered = mail_device.messages()
+    assert 'inbound-relay-host' in delivered[-1]['body'], delivered
+    assert delivered[-1]['tls'], delivered
+    names = certificate_text(certificate)
+    assert 'DNS:{0}'.format(mx_host) in names, names
+
+
 def mail_starttls_without_sni(host):
     connection = socket.create_connection((host, MAIL_INBOUND_PORT), timeout=30)
     stream = connection.makefile('rwb')
