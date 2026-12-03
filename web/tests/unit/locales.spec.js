@@ -31,7 +31,13 @@ test.each(SUPPORTED_LOCALES.map(l => l.code))('%s translates the price change no
 })
 
 test.each(SUPPORTED_LOCALES.map(l => l.code))('%s takes the register price as a parameter', code => {
+  const plan = load(code).register.plan
+  expect(plan).toContain('{price}')
+  expect(plan).not.toContain('£')
+})
+
+test.each(SUPPORTED_LOCALES.map(l => l.code))('%s never prices the account itself', code => {
   const subtitle = load(code).register.subtitle
-  expect(subtitle).toContain('{price}')
+  expect(subtitle).not.toContain('{price}')
   expect(subtitle).not.toContain('£')
 })

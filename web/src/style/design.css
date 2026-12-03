@@ -168,12 +168,56 @@ body {
   transform: translateY(1px);
 }
 
+.sc-page .sc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  padding: 0 22px;
+  border-radius: var(--sc-control-radius);
+  border: 1px solid transparent;
+  background: var(--sc-primary);
+  color: #fff;
+  font-size: 0.98rem;
+  font-weight: 700;
+  font-family: var(--sc-font);
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--sc-shadow-soft);
+  transition: transform 0.12s ease, background 0.2s ease;
+}
+
+.sc-page .sc-btn:hover {
+  background: var(--sc-primary-dark);
+}
+
+.sc-page .sc-btn:active {
+  transform: translateY(1px);
+}
+
+.sc-page .sc-btn-secondary {
+  background: var(--sc-surface);
+  border-color: var(--sc-border);
+  color: var(--sc-ink);
+  box-shadow: none;
+}
+
+.sc-page .sc-btn-secondary:hover {
+  background: var(--sc-surface-2);
+  border-color: var(--sc-primary);
+  color: var(--sc-primary);
+}
+
 .sc-help {
   display: block;
   margin-top: 0.35rem;
   font-size: 0.85rem;
   color: var(--sc-danger);
   min-height: 1.05rem;
+}
+
+.sc-help-hint {
+  color: var(--sc-muted);
 }
 
 .sc-alert {
@@ -813,7 +857,7 @@ body {
 .sc-form .sc-field-float label {
   position: absolute;
   left: 15px;
-  top: 50%;
+  top: 28px;
   transform: translateY(-50%);
   margin-bottom: 0;
   font-size: 1rem;
