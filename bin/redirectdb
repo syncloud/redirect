@@ -3,6 +3,7 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_FILE="${DIR}/../../config.cfg"
+SECRET_FILE="${DIR}/../../secret.cfg"
 SCRIPT_BASE="${DIR}/../db"
 
 usage() {
@@ -15,6 +16,8 @@ usage() {
 
 ini_get_mysql_value() {
   local key="$1"
+  local file="$2"
+  [[ -f "${file}" ]] || return 0
   awk -v key="$key" '
     /^\[mysql\]/ { section=1; next }
     /^\[/ { section=0 }
@@ -22,7 +25,7 @@ ini_get_mysql_value() {
       line=$0
       gsub(/^[ \t]+|[ \t]+$/, "", line)
       if (line ~ /^#/ || line ~ /^;/ || line == "") next
-      pos=index(line, "=")
+      pos=match(line, /[=:]/)
       if (pos == 0) next
       k=substr(line, 1, pos-1)
       v=substr(line, pos+1)
@@ -33,12 +36,26 @@ ini_get_mysql_value() {
         exit
       }
     }
-  ' "${CONFIG_FILE}"
+  ' "${file}"
 }
 
-MYSQL_HOST="$(ini_get_mysql_value "host")"
-MYSQL_USER="$(ini_get_mysql_value "user")"
-MYSQL_PASS="$(ini_get_mysql_value "passwd")"
+mysql_value() {
+  local key="$1"
+  local value
+  value="$(ini_get_mysql_value "${key}" "${SECRET_FILE}")"
+  if [[ -z "${value}" ]]; then
+    value="$(ini_get_mysql_value "${key}" "${CONFIG_FILE}")"
+  fi
+  if [[ "${value}" == "@secret@" ]]; then
+    echo "mysql ${key} is @secret@ in ${CONFIG_FILE} and missing from ${SECRET_FILE}" >&2
+    exit 1
+  fi
+  echo "${value}"
+}
+
+MYSQL_HOST="$(mysql_value "host")"
+MYSQL_USER="$(mysql_value "user")"
+MYSQL_PASS="$(mysql_value "passwd")"
 
 if [[ -z "${MYSQL_HOST}" || -z "${MYSQL_USER}" ]]; then
   echo "missing mysql host/user in ${CONFIG_FILE}" >&2

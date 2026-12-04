@@ -988,7 +988,9 @@ def test_stun_binding_returns_source_address(device_host):
 
 
 def test_backup(device):
-   device.run_ssh("/var/www/redirect/current/bin/redirectdb backup redirect redirect.sql")
+    device.run_ssh("/var/www/redirect/current/bin/redirectdb backup redirect /tmp/redirect.sql")
+    tables = device.run_ssh("grep -c 'INSERT INTO' /tmp/redirect.sql")
+    assert int(tables) > 0, tables
 
 
 def test_user_log(domain, artifact_dir):
