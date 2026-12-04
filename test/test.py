@@ -251,6 +251,35 @@ def test_domain_update_dkim_key_2048(domain, artifact_dir):
     assert json.loads(response.text)['success'], response.text
 
 
+def test_domain_update_os_upgrade(domain, device, artifact_dir):
+    email = 'test-os-upgrade@syncloud.test'
+    password = 'pass123456'
+    create_user(domain, email, password, artifact_dir)
+    name = 'test-os-upgrade.{}'.format(domain)
+    update_token = api.domain_acquire(domain, name, email, password)
+    update = {
+        'token': update_token,
+        'ip': '192.192.1.1',
+        'web_protocol': 'https',
+        'web_local_port': 443,
+        'web_port': 443,
+        'os': 'buster'
+    }
+
+    response = requests.post('https://api.{0}/domain/update'.format(domain), json=update, verify=False)
+    assert response.status_code == 200, response.text
+    assert 'os_upgrade' not in json.loads(response.text)['data'], response.text
+    assert get_domain(update_token, domain)['os'] == 'buster'
+
+    device.run_ssh('/var/www/redirect/current/bin/redirectdb os-upgrade redirect on {0}'.format(name))
+    response = requests.post('https://api.{0}/domain/update'.format(domain), json=update, verify=False)
+    assert json.loads(response.text)['data']['os_upgrade'] is True, response.text
+
+    device.run_ssh('/var/www/redirect/current/bin/redirectdb os-upgrade redirect off {0}'.format(name))
+    response = requests.post('https://api.{0}/domain/update'.format(domain), json=update, verify=False)
+    assert 'os_upgrade' not in json.loads(response.text)['data'], response.text
+
+
 def test_get_user_no_domains(domain, artifact_dir):
     email = 'test_get_user_no_domains@syncloud.test'
     password = 'pass123456'

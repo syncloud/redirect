@@ -527,6 +527,44 @@
           }
         ]
       }
+    },
+    {
+      "type": "timeseries",
+      "title": "Active devices by os, 1h window ($env)",
+      "id": 17,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 72
+      },
+      "targets": [
+        {
+          "expr": "redirect_active_devices_os{env=\"$env\"}",
+          "legendFormat": "{{os}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "fillOpacity": 100,
+            "lineWidth": 0,
+            "barAlignment": 0
+          }
+        }
+      }
     }
   ]
 }

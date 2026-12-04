@@ -438,6 +438,27 @@ func TestDomains_Update_Ipv6_Changed(t *testing.T) {
 	assert.True(t, dnsStub.updated)
 }
 
+func TestDomains_Update_Os(t *testing.T) {
+	db := &DomainsDbStub{found: true, userId: 1, hostedZoneId: "1"}
+	users := &DomainsUsersStub{authenticated: true, userId: 1}
+	token := "123"
+	requestIp := "10.0.0.1"
+	webLocalPort := 443
+	webProtocol := "https"
+	os := "buster"
+	domainService := NewDomains(&DnsStub{}, db, users, metrics.New(), "syncloud.it", "1", &DetectorStub{}, "")
+	_, err := domainService.Update(model.DomainUpdateRequest{
+		WebLocalPort: &webLocalPort,
+		WebProtocol:  &webProtocol,
+		Token:        &token,
+		Ipv4Enabled:  true,
+		Os:           &os,
+	}, &requestIp)
+
+	assert.Nil(t, err)
+	assert.Equal(t, "buster", *db.saved.Os)
+}
+
 func TestDomains_Update_LockedUser_Error(t *testing.T) {
 	db := &DomainsDbStub{found: true, userId: 1, hostedZoneId: "1", userStatus: model.StatusLocked}
 	dnsStub := &DnsStub{}

@@ -12,6 +12,7 @@ usage() {
   echo "  $0 backup <dbname> <filename>"
   echo "  $0 restore <dbname> <filename>"
   echo "  $0 migrate <dbname_src> <dbname_dst> <scripts...>"
+  echo "  $0 os-upgrade <dbname> <on|off> <domain|all>"
 }
 
 ini_get_mysql_value() {
@@ -137,6 +138,24 @@ migrate_db() {
   run_mysql_exec "set global foreign_key_checks=1;"
 }
 
+os_upgrade() {
+  local dbname="$1"
+  local state="$2"
+  local target="$3"
+  local value
+  case "${state}" in
+    on) value=1 ;;
+    off) value=0 ;;
+    *) usage; exit 1 ;;
+  esac
+  local where="1 = 1"
+  if [[ "${target}" != "all" ]]; then
+    [[ "${target}" =~ ^[a-z0-9.-]+$ ]] || { echo "invalid domain: ${target}" >&2; exit 1; }
+    where="name = '${target}'"
+  fi
+  run_mysql_exec "update ${dbname}.domain set os_upgrade = ${value} where ${where}; select row_count() as domains;"
+}
+
 if [[ $# -lt 1 ]]; then
   usage
   exit 1
@@ -161,6 +180,10 @@ case "${action}" in
   migrate)
     [[ $# -ge 3 ]] || { usage; exit 1; }
     migrate_db "$@"
+    ;;
+  os-upgrade)
+    [[ $# -eq 3 ]] || { usage; exit 1; }
+    os_upgrade "$@"
     ;;
   *)
     usage

@@ -23,6 +23,8 @@ type (
 		DeviceName           *string    `json:"device_name,omitempty"`
 		DeviceTitle          *string    `json:"device_title,omitempty"`
 		PlatformVersion      *string    `json:"platform_version,omitempty"`
+		Os                   *string    `json:"os,omitempty"`
+		OsUpgrade            bool       `json:"os_upgrade,omitempty"`
 		WebProtocol          *string    `json:"web_protocol,omitempty"`
 		WebPort              *int       `json:"web_port,omitempty"`
 		WebLocalPort         *int       `json:"web_local_port,omitempty"`
