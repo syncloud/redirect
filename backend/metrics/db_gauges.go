@@ -18,6 +18,7 @@ type Database interface {
 	Get2MonthOldActiveUsersWithoutDomainCount() (int64, error)
 	GetDomainCount() (int64, error)
 	GetActiveDevicesByPlatformVersion(window time.Duration) (map[string]int64, error)
+	GetActiveDevicesByOs(window time.Duration) (map[string]int64, error)
 }
 
 type DbGauges struct {
@@ -27,6 +28,7 @@ type DbGauges struct {
 	users         *prometheus.Desc
 	domains       *prometheus.Desc
 	activeDevices *prometheus.Desc
+	activeOs      *prometheus.Desc
 }
 
 func NewDbGauges(db Database, logger *zap.Logger) *DbGauges {
@@ -40,6 +42,10 @@ func NewDbGauges(db Database, logger *zap.Logger) *DbGauges {
 			"redirect_active_devices",
 			"Devices whose last /domain/update is within the active window, by platform_version.",
 			[]string{"platform_version"}, nil),
+		activeOs: prometheus.NewDesc(
+			"redirect_active_devices_os",
+			"Devices whose last /domain/update is within the active window, by os.",
+			[]string{"os"}, nil),
 	}
 }
 
@@ -48,6 +54,7 @@ func (g *DbGauges) Describe(ch chan<- *prometheus.Desc) {
 	ch <- g.users
 	ch <- g.domains
 	ch <- g.activeDevices
+	ch <- g.activeOs
 }
 
 func (g *DbGauges) Collect(ch chan<- prometheus.Metric) {
@@ -66,6 +73,15 @@ func (g *DbGauges) Collect(ch chan<- prometheus.Metric) {
 	}
 	for platformVersion, n := range counts {
 		ch <- prometheus.MustNewConstMetric(g.activeDevices, prometheus.GaugeValue, float64(n), platformVersion)
+	}
+
+	osCounts, err := g.db.GetActiveDevicesByOs(activeDevicesWindow)
+	if err != nil {
+		g.logger.Warn("active devices by os query failed", zap.Error(err))
+		return
+	}
+	for os, n := range osCounts {
+		ch <- prometheus.MustNewConstMetric(g.activeOs, prometheus.GaugeValue, float64(n), os)
 	}
 }
 

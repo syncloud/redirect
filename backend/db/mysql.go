@@ -260,6 +260,8 @@ func (m *MySql) getDomainByField(field string, value string) (*model.Domain, err
 			"device_name, "+
 			"device_title, "+
 			"platform_version, "+
+			"os, "+
+			"os_upgrade, "+
 			"web_protocol, "+
 			"web_port, "+
 			"web_local_port, "+
@@ -287,6 +289,8 @@ func (m *MySql) getDomainByField(field string, value string) (*model.Domain, err
 		&domain.DeviceName,
 		&domain.DeviceTitle,
 		&domain.PlatformVersion,
+		&domain.Os,
+		&domain.OsUpgrade,
 		&domain.WebProtocol,
 		&domain.WebPort,
 		&domain.WebLocalPort,
@@ -431,6 +435,7 @@ func (m *MySql) UpdateDomain(domain *model.Domain) error {
 			"device_name = ?, " +
 			"device_title = ?, " +
 			"platform_version = ?, " +
+			"os = ?, " +
 			"web_protocol = ?, " +
 			"web_port = ?, " +
 			"web_local_port = ?, " +
@@ -457,6 +462,7 @@ func (m *MySql) UpdateDomain(domain *model.Domain) error {
 		domain.DeviceName,
 		domain.DeviceTitle,
 		domain.PlatformVersion,
+		domain.Os,
 		domain.WebProtocol,
 		domain.WebPort,
 		domain.WebLocalPort,
@@ -974,6 +980,29 @@ select coalesce(platform_version, ''), count(*)
 from domain
 where timestampdiff(minute, last_update, now()) < ?
 group by platform_version
+`, int(window.Minutes()))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int64{}
+	for rows.Next() {
+		var v string
+		var n int64
+		if err := rows.Scan(&v, &n); err != nil {
+			return nil, err
+		}
+		out[v] = n
+	}
+	return out, rows.Err()
+}
+
+func (m *MySql) GetActiveDevicesByOs(window time.Duration) (map[string]int64, error) {
+	rows, err := m.db.Query(`
+select coalesce(os, ''), count(*)
+from domain
+where timestampdiff(minute, last_update, now()) < ?
+group by os
 `, int(window.Minutes()))
 	if err != nil {
 		return nil, err

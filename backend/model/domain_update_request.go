@@ -8,6 +8,7 @@ type DomainUpdateRequest struct {
 	Ipv6            *string `json:"ipv6,omitempty"`
 	DkimKey         *string `json:"dkim_key,omitempty"`
 	PlatformVersion *string `json:"platform_version,omitempty"`
+	Os              *string `json:"os,omitempty"`
 	WebProtocol     *string `json:"web_protocol,omitempty"`
 	WebLocalPort    *int    `json:"web_local_port,omitempty"`
 	WebPort         *int    `json:"web_port,omitempty"`
