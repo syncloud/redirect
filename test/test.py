@@ -263,21 +263,28 @@ def test_domain_update_os_upgrade(domain, device, artifact_dir):
         'web_protocol': 'https',
         'web_local_port': 443,
         'web_port': 443,
-        'os': 'buster'
+        'os': 'buster',
+        'kernel': '4.19.0-8-amd64'
     }
 
     response = requests.post('https://api.{0}/domain/update'.format(domain), json=update, verify=False)
     assert response.status_code == 200, response.text
-    assert 'os_upgrade' not in json.loads(response.text)['data'], response.text
+    assert 'os_upgrade_target' not in json.loads(response.text)['data'], response.text
     assert get_domain(update_token, domain)['os'] == 'buster'
+    assert get_domain(update_token, domain)['kernel'] == '4.19.0-8-amd64'
 
-    device.run_ssh('/var/www/redirect/current/bin/redirectdb os-upgrade redirect on {0}'.format(name))
+    device.run_ssh('/var/www/redirect/current/bin/redirectdb os-upgrade redirect bookworm {0}'.format(name))
     response = requests.post('https://api.{0}/domain/update'.format(domain), json=update, verify=False)
-    assert json.loads(response.text)['data']['os_upgrade'] is True, response.text
+    assert json.loads(response.text)['data']['os_upgrade_target'] == 'bookworm', response.text
+
+    output = device.run_ssh('/var/www/redirect/current/bin/redirectdb os-upgrade redirect Bookworm {0} 2>&1'.format(name), throw=False)
+    assert 'invalid release' in output, output
+    response = requests.post('https://api.{0}/domain/update'.format(domain), json=update, verify=False)
+    assert json.loads(response.text)['data']['os_upgrade_target'] == 'bookworm', response.text
 
     device.run_ssh('/var/www/redirect/current/bin/redirectdb os-upgrade redirect off {0}'.format(name))
     response = requests.post('https://api.{0}/domain/update'.format(domain), json=update, verify=False)
-    assert 'os_upgrade' not in json.loads(response.text)['data'], response.text
+    assert 'os_upgrade_target' not in json.loads(response.text)['data'], response.text
 
 
 def test_get_user_no_domains(domain, artifact_dir):

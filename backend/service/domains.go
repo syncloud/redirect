@@ -359,6 +359,7 @@ func (d *Domains) Update(request model.DomainUpdateRequest, requestIp *string) (
 	domain.MapLocalAddress = mapLocalAddress
 	domain.PlatformVersion = platformVersion
 	domain.Os = request.Os
+	domain.Kernel = request.Kernel
 	domain.WebProtocol = webProtocol
 	domain.WebLocalPort = webLocalPort
 	domain.WebPort = webPort

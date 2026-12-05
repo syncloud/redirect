@@ -261,7 +261,8 @@ func (m *MySql) getDomainByField(field string, value string) (*model.Domain, err
 			"device_title, "+
 			"platform_version, "+
 			"os, "+
-			"os_upgrade, "+
+			"kernel, "+
+			"os_upgrade_target, "+
 			"web_protocol, "+
 			"web_port, "+
 			"web_local_port, "+
@@ -290,7 +291,8 @@ func (m *MySql) getDomainByField(field string, value string) (*model.Domain, err
 		&domain.DeviceTitle,
 		&domain.PlatformVersion,
 		&domain.Os,
-		&domain.OsUpgrade,
+		&domain.Kernel,
+		&domain.OsUpgradeTarget,
 		&domain.WebProtocol,
 		&domain.WebPort,
 		&domain.WebLocalPort,
@@ -436,6 +438,7 @@ func (m *MySql) UpdateDomain(domain *model.Domain) error {
 			"device_title = ?, " +
 			"platform_version = ?, " +
 			"os = ?, " +
+			"kernel = ?, " +
 			"web_protocol = ?, " +
 			"web_port = ?, " +
 			"web_local_port = ?, " +
@@ -463,6 +466,7 @@ func (m *MySql) UpdateDomain(domain *model.Domain) error {
 		domain.DeviceTitle,
 		domain.PlatformVersion,
 		domain.Os,
+		domain.Kernel,
 		domain.WebProtocol,
 		domain.WebPort,
 		domain.WebLocalPort,
@@ -1016,6 +1020,28 @@ group by os
 			return nil, err
 		}
 		out[v] = n
+	}
+	return out, rows.Err()
+}
+
+func (m *MySql) GetActiveDevicesByKernel(window time.Duration) ([]model.KernelCount, error) {
+	rows, err := m.db.Query(`
+select coalesce(kernel, ''), coalesce(device_name, ''), count(*)
+from domain
+where timestampdiff(minute, last_update, now()) < ?
+group by kernel, device_name
+`, int(window.Minutes()))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []model.KernelCount
+	for rows.Next() {
+		var count model.KernelCount
+		if err := rows.Scan(&count.Kernel, &count.Board, &count.Count); err != nil {
+			return nil, err
+		}
+		out = append(out, count)
 	}
 	return out, rows.Err()
 }

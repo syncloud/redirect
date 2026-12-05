@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/syncloud/redirect/model"
 	"go.uber.org/zap"
 )
 
@@ -19,6 +20,7 @@ type Database interface {
 	GetDomainCount() (int64, error)
 	GetActiveDevicesByPlatformVersion(window time.Duration) (map[string]int64, error)
 	GetActiveDevicesByOs(window time.Duration) (map[string]int64, error)
+	GetActiveDevicesByKernel(window time.Duration) ([]model.KernelCount, error)
 }
 
 type DbGauges struct {
@@ -29,6 +31,7 @@ type DbGauges struct {
 	domains       *prometheus.Desc
 	activeDevices *prometheus.Desc
 	activeOs      *prometheus.Desc
+	activeKernel  *prometheus.Desc
 }
 
 func NewDbGauges(db Database, logger *zap.Logger) *DbGauges {
@@ -46,6 +49,10 @@ func NewDbGauges(db Database, logger *zap.Logger) *DbGauges {
 			"redirect_active_devices_os",
 			"Devices whose last /domain/update is within the active window, by os.",
 			[]string{"os"}, nil),
+		activeKernel: prometheus.NewDesc(
+			"redirect_active_devices_kernel",
+			"Devices whose last /domain/update is within the active window, by kernel and board.",
+			[]string{"kernel", "board"}, nil),
 	}
 }
 
@@ -55,6 +62,7 @@ func (g *DbGauges) Describe(ch chan<- *prometheus.Desc) {
 	ch <- g.domains
 	ch <- g.activeDevices
 	ch <- g.activeOs
+	ch <- g.activeKernel
 }
 
 func (g *DbGauges) Collect(ch chan<- prometheus.Metric) {
@@ -82,6 +90,15 @@ func (g *DbGauges) Collect(ch chan<- prometheus.Metric) {
 	}
 	for os, n := range osCounts {
 		ch <- prometheus.MustNewConstMetric(g.activeOs, prometheus.GaugeValue, float64(n), os)
+	}
+
+	kernelCounts, err := g.db.GetActiveDevicesByKernel(activeDevicesWindow)
+	if err != nil {
+		g.logger.Warn("active devices by kernel query failed", zap.Error(err))
+		return
+	}
+	for _, count := range kernelCounts {
+		ch <- prometheus.MustNewConstMetric(g.activeKernel, prometheus.GaugeValue, float64(count.Count), count.Kernel, count.Board)
 	}
 }
 
