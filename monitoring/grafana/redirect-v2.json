@@ -345,8 +345,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Rogue devices by platform_version, 24h window ($env)",
-      "id": 11,
+      "title": "Active devices by os, 1h window ($env)",
+      "id": 17,
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -359,8 +359,8 @@
       },
       "targets": [
         {
-          "expr": "label_replace(redirect_rogue_devices{env=\"$env\"}, \"platform_version\", \"unknown\", \"platform_version\", \"\")",
-          "legendFormat": "{{platform_version}}",
+          "expr": "label_replace(redirect_active_devices_os{env=\"$env\"}, \"os\", \"unknown\", \"os\", \"\")",
+          "legendFormat": "{{os}}",
           "refId": "A"
         }
       ],
@@ -421,6 +421,44 @@
     },
     {
       "type": "timeseries",
+      "title": "Rogue devices by platform_version, 24h window ($env)",
+      "id": 11,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 48
+      },
+      "targets": [
+        {
+          "expr": "label_replace(redirect_rogue_devices{env=\"$env\"}, \"platform_version\", \"unknown\", \"platform_version\", \"\")",
+          "legendFormat": "{{platform_version}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "fillOpacity": 100,
+            "lineWidth": 0,
+            "barAlignment": 0
+          }
+        }
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "Relay traffic per user (this month)",
       "id": 13,
       "datasource": {
@@ -431,7 +469,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 48
+        "y": 56
       },
       "targets": [
         {
@@ -456,7 +494,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 56
+        "y": 64
       },
       "targets": [
         {
@@ -485,7 +523,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 64
+        "y": 72
       },
       "targets": [
         {
@@ -526,44 +564,6 @@
             ]
           }
         ]
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Active devices by os, 1h window ($env)",
-      "id": 17,
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 72
-      },
-      "targets": [
-        {
-          "expr": "redirect_active_devices_os{env=\"$env\"}",
-          "legendFormat": "{{os}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "custom": {
-            "drawStyle": "bars",
-            "stacking": {
-              "mode": "normal",
-              "group": "A"
-            },
-            "fillOpacity": 100,
-            "lineWidth": 0,
-            "barAlignment": 0
-          }
-        }
       }
     }
   ]
