@@ -6,17 +6,37 @@
       <h2 class="sc-auth-title" data-testid="login-heading">{{ $t('login.heading') }}</h2>
 
       <div id="errors_placeholder">
-        <div class="sc-alert" id="error" :class="{ invisible: !isError }">{{ error }}</div>
+        <div id="error" class="sc-alert" :class="{ invisible: !isError }">{{ error }}</div>
       </div>
 
       <div id="group-email" class="sc-field sc-field-float">
-        <input id="email" data-testid="login-email" type="text" placeholder=" " required="" v-model="email">
+        <input
+          id="email"
+          v-model="email"
+          data-testid="login-email"
+          type="email"
+          autocomplete="email"
+          inputmode="email"
+          autocapitalize="off"
+          spellcheck="false"
+          autofocus
+          placeholder=" "
+          required=""
+        >
         <label for="email">{{ $t('login.email') }}</label>
         <span id="help-email" class="sc-help">{{ emailError }}</span>
       </div>
 
       <div id="group-password" class="sc-field sc-field-float">
-        <input id="password" data-testid="login-password" type="password" placeholder=" " required="" v-model="password">
+        <input
+          id="password"
+          v-model="password"
+          data-testid="login-password"
+          type="password"
+          autocomplete="current-password"
+          placeholder=" "
+          required=""
+        >
         <label for="password">{{ $t('login.password') }}</label>
         <span id="help-password" class="sc-help">{{ passwordError }}</span>
       </div>
@@ -24,8 +44,8 @@
       <button id="submit" data-testid="login-submit" class="sc-btn">{{ $t('login.submit') }}</button>
 
       <div class="sc-auth-links">
-        <router-link to="/forgot" id="forgot" data-testid="login-forgot">{{ $t('login.forgot') }}</router-link>
-        <router-link to="/register" id="register" data-testid="login-register">{{ $t('login.register') }}</router-link>
+        <router-link id="forgot" to="/forgot" data-testid="login-forgot">{{ $t('login.forgot') }}</router-link>
+        <router-link id="register" to="/register" data-testid="login-register">{{ $t('login.register') }}</router-link>
       </div>
     </form>
   </div>
@@ -33,6 +53,7 @@
 
 <script>
 import axios from 'axios'
+import { track, LOGIN_VIEW } from '../track'
 
 function showError (component, error) {
   if ('parameters_messages' in error) {
@@ -73,7 +94,7 @@ export default {
     }
   },
   mounted () {
-    // this.checkUserSession()
+    track(LOGIN_VIEW)
   },
   methods: {
     login: function (event) {

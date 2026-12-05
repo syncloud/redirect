@@ -39,18 +39,41 @@ func TestShopNamesAreUnique(t *testing.T) {
 	}
 }
 
-func TestSiteCarriesEveryShopAndPlanStep(t *testing.T) {
+func TestSiteCarriesEveryShopPlanAndAccountStep(t *testing.T) {
 	events := NewEvents(Site())
-	for _, name := range append(Shop(), Plan()...) {
+	for _, name := range append(append(Shop(), Plan()...), Account()...) {
 		if !events.Known(name) {
 			t.Errorf("%s should be known", name)
 		}
 	}
 }
 
-func TestSiteLosesNothingWhenPlanIsAppended(t *testing.T) {
-	if len(Site()) != len(Shop())+len(Plan()) {
-		t.Errorf("site has %d names, shop %d and plan %d", len(Site()), len(Shop()), len(Plan()))
+func TestSiteLosesNothingWhenListsAreAppended(t *testing.T) {
+	if len(Site()) != len(Shop())+len(Plan())+len(Account()) {
+		t.Errorf("site has %d names, shop %d, plan %d and account %d",
+			len(Site()), len(Shop()), len(Plan()), len(Account()))
+	}
+}
+
+func TestAccountNamesAreUnique(t *testing.T) {
+	seen := map[string]bool{}
+	for _, name := range Account() {
+		if seen[name] {
+			t.Errorf("%s is listed twice", name)
+		}
+		seen[name] = true
+	}
+}
+
+func TestAccountNeverCollidesWithShopOrPlan(t *testing.T) {
+	taken := map[string]bool{}
+	for _, name := range append(Shop(), Plan()...) {
+		taken[name] = true
+	}
+	for _, name := range Account() {
+		if taken[name] {
+			t.Errorf("%s is in more than one list", name)
+		}
 	}
 }
 

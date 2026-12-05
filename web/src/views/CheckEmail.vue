@@ -16,7 +16,12 @@
 </template>
 
 <script>
+import { track, REGISTER_SENT } from '../track'
+
 export default {
-  name: 'CheckEmail'
+  name: 'CheckEmail',
+  mounted () {
+    track(REGISTER_SENT)
+  }
 }
 </script>
