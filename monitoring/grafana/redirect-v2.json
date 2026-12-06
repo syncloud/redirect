@@ -421,6 +421,44 @@
     },
     {
       "type": "timeseries",
+      "title": "Active devices by kernel, 1h window ($env)",
+      "id": 18,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 48
+      },
+      "targets": [
+        {
+          "expr": "label_replace(redirect_active_devices_kernel{env=\"$env\"}, \"kernel\", \"unknown\", \"kernel\", \"\")",
+          "legendFormat": "{{board}} {{kernel}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "fillOpacity": 100,
+            "lineWidth": 0,
+            "barAlignment": 0
+          }
+        }
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "Rogue devices by platform_version, 24h window ($env)",
       "id": 11,
       "datasource": {
@@ -431,7 +469,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 48
+        "y": 56
       },
       "targets": [
         {
@@ -469,7 +507,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 56
+        "y": 64
       },
       "targets": [
         {
@@ -494,7 +532,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 64
+        "y": 72
       },
       "targets": [
         {
@@ -523,7 +561,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 72
+        "y": 80
       },
       "targets": [
         {
