@@ -138,14 +138,15 @@
   },
   "home": {
     "accountTitle": "Votre compte Syncloud",
-    "accountLead": "C'est ici qu'un appareil Syncloud obtient son nom sur internet. Le compte contient le nom de domaine de chaque appareil que vous possédez, maintient son certificat à jour et porte l'abonnement.",
-    "haveDeviceTitle": "Vous avez déjà un appareil",
-    "haveDeviceText": "Connectez-vous pour voir vos appareils, leurs adresses et la part de votre forfait que vous utilisez.",
+    "accountLead": "Il donne à chaque appareil un nom sur Internet, maintient son certificat à jour et porte votre abonnement.",
+    "setupTitle": "Installer un appareil",
+    "setupText": "Écrivez l'image disque sur votre propre matériel et activez-le avec votre compte.",
+    "register": "Créer un compte",
     "login": "Se connecter",
     "noDeviceTitle": "Vous n'en avez pas encore",
-    "noDeviceText": "Achetez un appareil assemblé et prêt à l'emploi, ou construisez le vôtre à partir d'une image disque et activez-le avec un nouveau compte.",
+    "noDeviceText": "Achetez un appareil assemblé et prêt à l'emploi.",
     "shop": "Voir la boutique",
-    "build": "Construisez le vôtre"
+    "build": "Découvrez comment ça marche"
   },
   "login": {
     "heading": "Se connecter",
@@ -232,12 +233,14 @@
   },
   "register": {
     "heading": "Créez votre compte",
-    "subtitle": "Premier mois gratuit, puis {price} par mois. Annulez à tout moment.",
+    "subtitle": "Gratuit.",
     "email": "E-mail",
     "password": "Mot de passe",
+    "passwordHint": "7 caractères ou plus.",
     "submit": "Créer un compte",
-    "nextSteps": "Ensuite, vous installerez Syncloud sur votre propre matériel — un Raspberry Pi, un ancien PC ou un appareil prêt à l'emploi — et vous l'activerez avec ce compte.",
+    "nextSteps": "Vous installerez ensuite Syncloud sur votre propre matériel.",
     "setupLink": "Découvrez comment ça marche",
+    "plan": "Premier mois gratuit, puis {price} par mois. Annulable à tout moment.",
     "login": "Vous avez déjà un compte ?",
     "privacy": "Politique de confidentialité"
   },

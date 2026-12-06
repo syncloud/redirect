@@ -138,14 +138,15 @@
   },
   "home": {
     "accountTitle": "Tu cuenta de Syncloud",
-    "accountLead": "Aquí es donde un dispositivo Syncloud obtiene su nombre en internet. La cuenta guarda el nombre de dominio de cada dispositivo que tengas, mantiene su certificado actualizado y lleva la suscripción.",
-    "haveDeviceTitle": "Ya tienes un dispositivo",
-    "haveDeviceText": "Inicia sesión para ver tus dispositivos, sus direcciones y cuánto de tu plan estás usando.",
+    "accountLead": "Da a cada dispositivo un nombre en Internet, mantiene su certificado al día y gestiona tu suscripción.",
+    "setupTitle": "Configurar un dispositivo",
+    "setupText": "Escribe la imagen de disco en tu propio hardware y actívalo con tu cuenta.",
+    "register": "Crear una cuenta",
     "login": "Iniciar sesión",
     "noDeviceTitle": "Aún no tienes uno",
-    "noDeviceText": "Compra un dispositivo montado y listo, o construye el tuyo a partir de una imagen de disco y actívalo con una cuenta nueva.",
+    "noDeviceText": "Compra un dispositivo montado y listo para funcionar.",
     "shop": "Ver la tienda",
-    "build": "Construye uno tú mismo"
+    "build": "Ver cómo funciona"
   },
   "login": {
     "heading": "Iniciar sesión",
@@ -232,12 +233,14 @@
   },
   "register": {
     "heading": "Crea tu cuenta",
-    "subtitle": "Primer mes gratis, luego {price} al mes. Cancela cuando quieras.",
+    "subtitle": "Gratis.",
     "email": "Correo electrónico",
     "password": "Contraseña",
+    "passwordHint": "7 caracteres o más.",
     "submit": "Crear cuenta",
-    "nextSteps": "A continuación instalarás Syncloud en tu propio hardware — una Raspberry Pi, un PC antiguo o un dispositivo ya preparado — y lo activarás con esta cuenta.",
+    "nextSteps": "A continuación instalarás Syncloud en tu propio hardware.",
     "setupLink": "Ver cómo funciona",
+    "plan": "Primer mes gratis, después {price} al mes. Cancele cuando quiera.",
     "login": "¿Ya tienes una cuenta?",
     "privacy": "Política de privacidad"
   },

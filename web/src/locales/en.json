@@ -138,14 +138,15 @@
   },
   "home": {
     "accountTitle": "Your Syncloud account",
-    "accountLead": "This is where a Syncloud device gets its name on the internet. The account holds the domain name for each device you own, keeps its certificate current, and carries the subscription.",
-    "haveDeviceTitle": "Already have a device",
-    "haveDeviceText": "Sign in to see your devices, their addresses and how much of your plan you are using.",
+    "accountLead": "It gives each device a name on the internet, keeps its certificate current, and carries your subscription.",
+    "setupTitle": "Setting up a device",
+    "setupText": "Write the disk image to your own hardware and activate it with your account.",
+    "register": "Create an account",
     "login": "Log in",
     "noDeviceTitle": "Do not have one yet",
-    "noDeviceText": "Buy a device assembled and ready, or build your own from a disk image and activate it against a new account.",
+    "noDeviceText": "Buy a device assembled and ready to run.",
     "shop": "See the shop",
-    "build": "Build one yourself"
+    "build": "See how it works"
   },
   "login": {
     "heading": "Log in",
@@ -232,12 +233,14 @@
   },
   "register": {
     "heading": "Create your account",
-    "subtitle": "First month free, then {price} a month. Cancel anytime.",
+    "subtitle": "Free to create.",
     "email": "Email",
     "password": "Password",
+    "passwordHint": "7 characters or more.",
     "submit": "Create account",
-    "nextSteps": "Next you will install Syncloud on your own hardware — a Raspberry Pi, an old PC or a ready-made device — and activate it with this account.",
+    "nextSteps": "You will install Syncloud on your own hardware next.",
     "setupLink": "See how it works",
+    "plan": "First month free, then {price} a month. Cancel anytime.",
     "login": "Already have an account?",
     "privacy": "Privacy policy"
   },

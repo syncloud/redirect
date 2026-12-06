@@ -138,14 +138,15 @@
   },
   "home": {
     "accountTitle": "您的 Syncloud 账户",
-    "accountLead": "Syncloud 设备在这里获得它在互联网上的名称。账户为您拥有的每台设备保存域名，保持其证书有效，并承载订阅。",
-    "haveDeviceTitle": "已经有设备了",
-    "haveDeviceText": "登录以查看您的设备、它们的地址以及您的套餐用量情况。",
+    "accountLead": "它为每台设备分配互联网上的名称，保持证书有效，并管理您的订阅。",
+    "setupTitle": "设置设备",
+    "setupText": "将磁盘镜像写入您自己的硬件，然后用账户激活它。",
+    "register": "创建账户",
     "login": "登录",
     "noDeviceTitle": "还没有设备",
-    "noDeviceText": "购买一台组装好、即用型的设备，或从磁盘镜像自行构建一台，并用新账户激活它。",
+    "noDeviceText": "购买一台组装好、开箱即用的设备。",
     "shop": "查看商店",
-    "build": "自己动手构建"
+    "build": "了解它的运作方式"
   },
   "login": {
     "heading": "登录",
@@ -232,12 +233,14 @@
   },
   "register": {
     "heading": "创建您的账户",
-    "subtitle": "首月免费，之后每月 {price}。可随时取消。",
+    "subtitle": "创建免费。",
     "email": "邮箱",
     "password": "密码",
+    "passwordHint": "7 个字符或更多。",
     "submit": "创建账户",
-    "nextSteps": "接下来您将在自己的硬件上安装 Syncloud——Raspberry Pi、一台旧电脑或现成的设备——并用此账户激活它。",
+    "nextSteps": "接下来您将在自己的硬件上安装 Syncloud。",
     "setupLink": "了解它的运作方式",
+    "plan": "首月免费，之后每月 {price}。可随时取消。",
     "login": "已经有账户了？",
     "privacy": "隐私政策"
   },
