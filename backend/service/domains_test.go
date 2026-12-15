@@ -10,6 +10,7 @@ import (
 	"github.com/syncloud/redirect/change"
 	"github.com/syncloud/redirect/metrics"
 	"github.com/syncloud/redirect/model"
+	"strings"
 	"testing"
 )
 
@@ -75,15 +76,16 @@ type DomainsDbStub struct {
 	userStatus   int64
 	relay        bool
 	ip           *string
-	dmarc        *string
-	saved        *model.Domain
+	dmarc           *string
+	osUpgradeStatus *string
+	saved           *model.Domain
 }
 
 func (db *DomainsDbStub) GetDomainByToken(_ string) (*model.Domain, error) {
 	if db.found {
 		return &model.Domain{
 			Name: "name", UserId: db.userId, HostedZoneId: db.hostedZoneId,
-			Relay: db.relay, Ip: db.ip, Dmarc: db.dmarc}, nil
+			Relay: db.relay, Ip: db.ip, Dmarc: db.dmarc, OsUpgradeStatus: db.osUpgradeStatus}, nil
 	}
 	return nil, nil
 }
@@ -478,6 +480,68 @@ func TestDomains_Update_Kernel(t *testing.T) {
 
 	assert.Nil(t, err)
 	assert.Equal(t, "5.11.0-odroid-arm64", *db.saved.Kernel)
+}
+
+func TestDomains_Update_OsUpgradeStatus(t *testing.T) {
+	db := &DomainsDbStub{found: true, userId: 1, hostedZoneId: "1"}
+	users := &DomainsUsersStub{authenticated: true, userId: 1}
+	token := "123"
+	requestIp := "10.0.0.1"
+	webLocalPort := 443
+	webProtocol := "https"
+	status := "waiting for snapd 678, installed 671"
+	domainService := NewDomains(&DnsStub{}, db, users, metrics.New(), "syncloud.it", "1", &DetectorStub{}, "")
+	_, err := domainService.Update(model.DomainUpdateRequest{
+		WebLocalPort:    &webLocalPort,
+		WebProtocol:     &webProtocol,
+		Token:           &token,
+		Ipv4Enabled:     true,
+		OsUpgradeStatus: &status,
+	}, &requestIp)
+
+	assert.Nil(t, err)
+	assert.Equal(t, "waiting for snapd 678, installed 671", *db.saved.OsUpgradeStatus)
+}
+
+func TestDomains_Update_OsUpgradeStatus_KeptWhenNotReported(t *testing.T) {
+	previous := "waiting for snapd 678, installed 671"
+	db := &DomainsDbStub{found: true, userId: 1, hostedZoneId: "1", osUpgradeStatus: &previous}
+	users := &DomainsUsersStub{authenticated: true, userId: 1}
+	token := "123"
+	requestIp := "10.0.0.1"
+	webLocalPort := 443
+	webProtocol := "https"
+	domainService := NewDomains(&DnsStub{}, db, users, metrics.New(), "syncloud.it", "1", &DetectorStub{}, "")
+	_, err := domainService.Update(model.DomainUpdateRequest{
+		WebLocalPort: &webLocalPort,
+		WebProtocol:  &webProtocol,
+		Token:        &token,
+		Ipv4Enabled:  true,
+	}, &requestIp)
+
+	assert.Nil(t, err)
+	assert.Equal(t, "waiting for snapd 678, installed 671", *db.saved.OsUpgradeStatus)
+}
+
+func TestDomains_Update_OsUpgradeStatus_Truncated(t *testing.T) {
+	db := &DomainsDbStub{found: true, userId: 1, hostedZoneId: "1"}
+	users := &DomainsUsersStub{authenticated: true, userId: 1}
+	token := "123"
+	requestIp := "10.0.0.1"
+	webLocalPort := 443
+	webProtocol := "https"
+	status := strings.Repeat("é", 300)
+	domainService := NewDomains(&DnsStub{}, db, users, metrics.New(), "syncloud.it", "1", &DetectorStub{}, "")
+	_, err := domainService.Update(model.DomainUpdateRequest{
+		WebLocalPort:    &webLocalPort,
+		WebProtocol:     &webProtocol,
+		Token:           &token,
+		Ipv4Enabled:     true,
+		OsUpgradeStatus: &status,
+	}, &requestIp)
+
+	assert.Nil(t, err)
+	assert.Equal(t, strings.Repeat("é", 255), *db.saved.OsUpgradeStatus)
 }
 
 func TestDomains_Update_LockedUser_Error(t *testing.T) {

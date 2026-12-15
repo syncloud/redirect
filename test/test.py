@@ -272,6 +272,15 @@ def test_domain_update_os_upgrade(domain, device, artifact_dir):
     assert 'os_upgrade_target' not in json.loads(response.text)['data'], response.text
     assert get_domain(update_token, domain)['os'] == 'buster'
     assert get_domain(update_token, domain)['kernel'] == '4.19.0-8-amd64'
+    assert 'os_upgrade_status' not in get_domain(update_token, domain)
+
+    status_update = dict(update, os_upgrade_status='waiting for snapd 678, installed 671')
+    response = requests.post('https://api.{0}/domain/update'.format(domain), json=status_update, verify=False)
+    assert response.status_code == 200, response.text
+    assert get_domain(update_token, domain)['os_upgrade_status'] == 'waiting for snapd 678, installed 671'
+    response = requests.post('https://api.{0}/domain/update'.format(domain), json=update, verify=False)
+    assert response.status_code == 200, response.text
+    assert get_domain(update_token, domain)['os_upgrade_status'] == 'waiting for snapd 678, installed 671'
 
     device.run_ssh('/var/www/redirect/current/bin/redirectdb os-upgrade redirect bookworm {0}'.format(name))
     response = requests.post('https://api.{0}/domain/update'.format(domain), json=update, verify=False)

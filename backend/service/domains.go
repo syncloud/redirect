@@ -360,6 +360,14 @@ func (d *Domains) Update(request model.DomainUpdateRequest, requestIp *string) (
 	domain.PlatformVersion = platformVersion
 	domain.Os = request.Os
 	domain.Kernel = request.Kernel
+	if request.OsUpgradeStatus != nil {
+		status := []rune(*request.OsUpgradeStatus)
+		if len(status) > model.OsUpgradeStatusMaxLength {
+			status = status[:model.OsUpgradeStatusMaxLength]
+		}
+		truncated := string(status)
+		domain.OsUpgradeStatus = &truncated
+	}
 	domain.WebProtocol = webProtocol
 	domain.WebLocalPort = webLocalPort
 	domain.WebPort = webPort

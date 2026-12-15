@@ -26,6 +26,7 @@ type (
 		Os                   *string    `json:"os,omitempty"`
 		Kernel               *string    `json:"kernel,omitempty"`
 		OsUpgradeTarget      *string    `json:"os_upgrade_target,omitempty"`
+		OsUpgradeStatus      *string    `json:"os_upgrade_status,omitempty"`
 		WebProtocol          *string    `json:"web_protocol,omitempty"`
 		WebPort              *int       `json:"web_port,omitempty"`
 		WebLocalPort         *int       `json:"web_local_port,omitempty"`
