@@ -263,6 +263,7 @@ func (m *MySql) getDomainByField(field string, value string) (*model.Domain, err
 			"os, "+
 			"kernel, "+
 			"os_upgrade_target, "+
+			"os_upgrade_status, "+
 			"web_protocol, "+
 			"web_port, "+
 			"web_local_port, "+
@@ -293,6 +294,7 @@ func (m *MySql) getDomainByField(field string, value string) (*model.Domain, err
 		&domain.Os,
 		&domain.Kernel,
 		&domain.OsUpgradeTarget,
+		&domain.OsUpgradeStatus,
 		&domain.WebProtocol,
 		&domain.WebPort,
 		&domain.WebLocalPort,
@@ -439,6 +441,7 @@ func (m *MySql) UpdateDomain(domain *model.Domain) error {
 			"platform_version = ?, " +
 			"os = ?, " +
 			"kernel = ?, " +
+			"os_upgrade_status = ?, " +
 			"web_protocol = ?, " +
 			"web_port = ?, " +
 			"web_local_port = ?, " +
@@ -467,6 +470,7 @@ func (m *MySql) UpdateDomain(domain *model.Domain) error {
 		domain.PlatformVersion,
 		domain.Os,
 		domain.Kernel,
+		domain.OsUpgradeStatus,
 		domain.WebProtocol,
 		domain.WebPort,
 		domain.WebLocalPort,

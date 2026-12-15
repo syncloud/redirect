@@ -10,6 +10,7 @@ type DomainUpdateRequest struct {
 	PlatformVersion *string `json:"platform_version,omitempty"`
 	Os              *string `json:"os,omitempty"`
 	Kernel          *string `json:"kernel,omitempty"`
+	OsUpgradeStatus *string `json:"os_upgrade_status,omitempty"`
 	WebProtocol     *string `json:"web_protocol,omitempty"`
 	WebLocalPort    *int    `json:"web_local_port,omitempty"`
 	WebPort         *int    `json:"web_port,omitempty"`
